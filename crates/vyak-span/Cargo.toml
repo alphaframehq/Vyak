@@ -1,0 +1,12 @@
+[package]
+name = "vyak-span"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Vyak source spans, diagnostics with remediation hints, JSON parser, and pure-Rust PQC primitives"
+
+[lints]
+workspace = true
+
+[dependencies]
+ryu = { workspace = true }

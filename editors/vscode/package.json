@@ -1,0 +1,87 @@
+{
+  "name": "vyak-language",
+  "displayName": "Vyak (.vk) Language & Karaka Verifier",
+  "description": "Syntax highlighting, vyak-lsp diagnostics, HIR hover, go-to-definition, completion, formatting, and @cap/@pure quick-fixes for the Vyak programming language.",
+  "version": "0.1.0",
+  "publisher": "vyak-lang",
+  "license": "MIT OR Apache-2.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "activationEvents": [
+    "onLanguage:vyak",
+    "workspaceContains:**/*.vk",
+    "workspaceContains:**/vyak.toml"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "vyak",
+        "aliases": [
+          "Vyak",
+          "vyak",
+          "vk"
+        ],
+        "extensions": [
+          ".vk"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "vyak",
+        "scopeName": "source.vyak",
+        "path": "./syntaxes/vyak.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "vyak.verifyProject",
+        "title": "Vyak: Verify Project (--locked --backend all)"
+      },
+      {
+        "command": "vyak.restartServer",
+        "title": "Vyak: Restart Language Server"
+      }
+    ],
+    "configuration": {
+      "type": "object",
+      "title": "Vyak Language Server",
+      "properties": {
+        "vyak.server.path": {
+          "type": "string",
+          "default": "vk",
+          "description": "Path to the Vyak toolchain binary (`vk`)."
+        },
+        "vyak.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "lsp"
+          ],
+          "description": "Arguments passed to `vk` to start the stdio LSP server."
+        },
+        "vyak.verify.backend": {
+          "type": "string",
+          "enum": [
+            "all",
+            "vm",
+            "native",
+            "wasm"
+          ],
+          "default": "all",
+          "description": "Backend target used when running Vyak: Verify Project."
+        }
+      }
+    }
+  }
+}

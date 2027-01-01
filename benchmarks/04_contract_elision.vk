@@ -1,0 +1,31 @@
+type SlotIdx = i64 where self >= 0 && self < 8;
+
+@pure
+sutra mix_step(x:karana: i64, off:karana: i64) -> i64 {
+    phala (x * 17 + off) % 1000003;
+}
+
+@pure
+@requires(x >= 0)
+@ensures(result >= 1)
+sutra clamp_nonneg_plus_one(x:karana: i64) -> i64 {
+    phala (x % 97) + 1;
+}
+
+sutra main() -> i64 {
+    let table: [i64; 8] = [11, 23, 37, 41, 53, 67, 79, 97];
+    let acc:karta: i64 = 1;
+    let i:karta: i64 = 0;
+    chakra i < 50000 {
+        let s1: i64 = table[0] + table[3] + table[7];
+        let v: i64 = mix_step(acc:karana, s1:karana);
+        let b:karta: i64 = 0;
+        yadi v >= 0 {
+            b = clamp_nonneg_plus_one(v:karana);
+        }
+        acc = (v + b + table[5]) % 1000000007;
+        i = i + 1;
+    }
+    println(acc:karana);
+    phala 0;
+}

@@ -1,0 +1,18 @@
+[package]
+name = "vyak-mir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Vyak MIR lowering, Karaka dependency DAG, 6-tag borrow checker, and bounded escape analysis"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-lexer = { path = "../vyak-lexer" }
+vyak-parser = { path = "../vyak-parser" }
+vyak-hir = { path = "../vyak-hir" }
+
+[dev-dependencies]
+proptest = { workspace = true }

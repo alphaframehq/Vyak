@@ -1,0 +1,14 @@
+[package]
+name = "vyak-lexer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Logos-based lexer for Vyak (.vk) with Unicode XID and Karaka Vibhakti tokens"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+logos = { workspace = true }
+unicode-ident = { workspace = true }

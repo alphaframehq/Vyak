@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "root_sha3_256": "522fec47870f203fecca8c66511bacd4fc33b163bb681e1bd5be9c6d6fd13f64",
+  "entry": "src/main.vk",
+  "files": [
+    {"path": "src/main.vk", "sha3_256": "4ebef4ff93d107f4267fc2d911d43283674bc024b0aba886fdcb9112ce40eb93"},
+    {"path": "std/collections.vk", "sha3_256": "3c85c379419410f644d8e92d7f533de2223ff9094821d7d88b89417a8cdfcc3d"},
+    {"path": "std/crypto.vk", "sha3_256": "808382794c605b0a7b136d0d37aefa39371e1a00c06d9d09b6f4b87bdba222d6"},
+    {"path": "std/http.vk", "sha3_256": "aec5cc3f58203e90d4c070638737e8dd90c5fdb79b81fd4e21b1d3fe2e8deb80"},
+    {"path": "std/json.vk", "sha3_256": "24da38812244c147036a0e8e1387cc1ae18ed16bacb1c2c60a30b88080df2fdd"},
+    {"path": "std/log.vk", "sha3_256": "186efee7a3f826d654f2caf381458859259be480d0292156ae609b6507b6bf39"},
+    {"path": "std/option.vk", "sha3_256": "bc41d038e7678ebb659c9b1faaf50cd5a16fcd0cf933a2ab768946218ade95f7"},
+    {"path": "std/result.vk", "sha3_256": "2223b738e459c93c8173958d858030a13b208b15948b79ac80af940c93a8235b"},
+    {"path": "vyak.toml", "sha3_256": "96df2aff0cbf792914dc88013021367a023629e8a59dc173826bf53bec0dbd95"}
+  ],
+  "attestation": null
+}

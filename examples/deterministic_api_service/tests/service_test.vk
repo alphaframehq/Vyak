@@ -1,0 +1,44 @@
+// expect-exit: 0
+// expect-stdout: deterministic-service-tests-ok
+import "std/collections";
+import "std/json";
+import "std/crypto";
+
+sutra main() -> i64 {
+    let counts: Map<i64, i64> = map_new::<i64, i64>();
+    map_insert(counts:karta, 30:karma, 300:karma);
+    map_insert(counts:karta, 10:karma, 100:karma);
+    map_insert(counts:karta, 20:karma, 200:karma);
+    let keys: Vec<i64> = map_keys(counts:karana);
+    yadi vec_get(keys:karana, 0:karma) != 10 || vec_get(keys:karana, 1:karma) != 20 || vec_get(keys:karana, 2:karma) != 30 {
+        phala 1;
+    }
+    yadi map_get_or(counts:karana, 999:karma, 77:karma) != 77 {
+        phala 2;
+    }
+
+    let raw: str = "{\"z\":\"end\",\"a\":\"नमस्ते 🚀\",\"m\":42}";
+    let c_res: Result<str, str> = json_canonical(raw:karana);
+    let canon: str = result_unwrap_or(c_res:karana, "fail":karma);
+    yadi canon != "{\"a\":\"नमस्ते 🚀\",\"m\":42,\"z\":\"end\"}" {
+        phala 3;
+    }
+
+    let bad: Result<str, str> = json_parse("{broken":karana);
+    yadi result_is_ok(bad:karana) {
+        phala 4;
+    }
+
+    let @secret sk: @secret str = crypto_hybrid_sk("svc-test-seed":karana);
+    let pk: str = crypto_hybrid_pk("svc-test-seed":karana);
+    let sig: str = crypto_hybrid_sign(sk:karana, canon:karana);
+    yadi !crypto_hybrid_verify(pk:karana, canon:karana, sig:karana) {
+        phala 5;
+    }
+    yadi crypto_hybrid_verify(pk:karana, "tampered":karana, sig:karana) {
+        phala 6;
+    }
+
+    println("deterministic-service-tests-ok":karana);
+    phala 0;
+}

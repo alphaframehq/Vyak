@@ -1,0 +1,19 @@
+// Challenge Target 3 Fixture: Unprivileged guest attempting pure arithmetic only.
+// Challenge: attempt ambient fs/clock/rng/net, OOM linear memory, or infinite fuel loop.
+
+@pure
+sutra checksum(n:karma: i64) -> i64 {
+    let acc:karta: i64 = 1;
+    let i:karta: i64 = 1;
+    chakra i <= n {
+        acc = (acc * 131 + i) % 1000000007;
+        i = i + 1;
+    }
+    phala acc;
+}
+
+@cap(io)
+sutra main() -> i64 {
+    println(checksum(128:karma):karana);
+    phala 0;
+}

@@ -1,0 +1,37 @@
+import "std/prelude";
+
+sutra main() -> i64 {
+    let o1: Option<i64> = Option::Some(10);
+    let o2: Option<i64> = Option::None;
+    let r1: Result<i64, str> = Result::<i64, str>::Ok(32);
+
+    let sum: i64 = option_unwrap_or(o1:karana, 0) + result_unwrap_or(r1:karana, 0);
+    let missing_flag: bool = option_is_some(o2:karana);
+
+    let kp: PqKeyPair = pq_kem_pair("std-kem-seed":karana);
+    let b: str = pqc_kem_encaps(kp.pk:karana, "nonce":karana);
+    let ss1: str = pqc_kem_ss(b:karana);
+    let ss2: str = pqc_kem_decaps(kp.sk:karana, pqc_kem_ct(b:karana):karma);
+    let kem_ok: bool = pqc_ct_eq(ss1:karana, ss2:karana);
+
+    let mac1: str = pqc_hmac_sha3_256("hmac-key":karana, "vyak-msg":karana);
+    let mac2: str = pqc_hmac_sha3_256("hmac-key":karana, "vyak-msg":karana);
+    let hmac_ok: bool = pqc_ct_eq(mac1:karana, mac2:karana);
+
+    let sub: str = str_slice("vyak-std-pqc":karana, 5, 8);
+    let pos: i64 = str_index_of("vyak-std-pqc":karana, "pqc":karana);
+    let fstr: str = f64_to_str(2.5);
+    let raw_bytes: bytes = bytes_from_str("OK":karana);
+    let blen: i64 = bytes_len(raw_bytes:karana);
+    let b0: i64 = bytes_get(raw_bytes:karana, 0);
+
+    println(sum:karana);
+    println(missing_flag:karana);
+    println(kem_ok:karana);
+    println(hmac_ok:karana);
+    println(sub:karana);
+    println(pos:karana);
+    println(fstr:karana);
+    println((blen * 100 + b0):karana);
+    phala 0;
+}

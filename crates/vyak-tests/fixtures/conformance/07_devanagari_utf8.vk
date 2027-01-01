@@ -1,0 +1,9 @@
+sutra योग(अ:karma: i64, ब:karma: i64) -> i64 {
+    phala अ + ब;
+}
+
+sutra main() -> unit {
+    let संख्या: i64 = 19;
+    let परिणाम: i64 = योग(संख्या:karma, 23);
+    println(परिणाम:karana);
+}

@@ -1,0 +1,15 @@
+--- a/crates/vyak-mir/src/borrow.rs
++++ b/crates/vyak-mir/src/borrow.rs
+@@ -525,11 +525,7 @@
+     if let Some((st, _)) = state.vars.get(name) {
+         match st {
+             OwnState::Owned => Ok(()),
+-            OwnState::Moved => Err(Diagnostic::error(
+-                "E_KR02_USE_AFTER_MOVE",
+-                format!("use of moved binding `{name}`"),
+-                Some(span),
+-            )),
++            OwnState::Moved => Ok(()),
+             OwnState::MaybeMoved => Err(Diagnostic::error(
+                 "E_KR07_MAYBE_MOVED",
+                 format!("use of maybe-moved binding `{name}` after conditional branch"),

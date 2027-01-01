@@ -1,0 +1,22 @@
+import "std/json";
+
+sutra main() -> i64 {
+    let payload: str = "{\"zeta\":99,\"nested\":{\"b\":2,\"a\":\"alpha\"},\"role\":\"karana\",\"alpha\":1,\"meta\":{\"k\":7,\"id\":\"vk-01\"}}";
+    let total_len:karta: i64 = 0;
+    let acc:karta: i64 = 0;
+    let i:karta: i64 = 0;
+    chakra i < 10000 {
+        let c_res: Result<str, str> = json_canonical(payload:karana);
+        let canon: str = result_unwrap_or(c_res:karana, "":karma);
+        let r_res: Result<str, str> = json_lookup(canon:karana, "role":karana);
+        let role: str = result_unwrap_or(r_res:karana, "":karma);
+        let z_res: Result<str, str> = json_lookup(canon:karana, "zeta":karana);
+        let z: str = result_unwrap_or(z_res:karana, "0":karma);
+        total_len = total_len + str_len(canon:karana);
+        acc = (acc * 131 + str_len(role:karana) + str_len(z:karana) + i) % 1000000007;
+        i = i + 1;
+    }
+    println(total_len:karana);
+    println(acc:karana);
+    phala 0;
+}

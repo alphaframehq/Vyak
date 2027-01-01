@@ -1,0 +1,24 @@
+// [GR-01|P1] [GR-02|P1] [TY-01|P2] Generic gana and sutra monomorphization
+gana Boxed<T> {
+    val: T,
+}
+
+sutra unbox<T>(b:karana: Boxed<T>) -> T {
+    phala b.val;
+}
+
+sutra id<T>(x:karma: T) -> T {
+    phala x;
+}
+
+sutra main() -> i64 {
+    let b: Boxed<i64> = Boxed { val: 40 };
+    let v: i64 = unbox(b:karana);
+    let label: str = id::<str>("ok":karma);
+    let bonus: i64 = id(2:karma);
+    yadi label == "ok" {
+        let total: i64 = v + bonus;
+        println(total:karana);
+    }
+    phala 0;
+}

@@ -1,0 +1,16 @@
+[package]
+name = "vyak-parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Recursive-descent/Pratt parser, module resolver, and canonical formatter for Vyak"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-lexer = { path = "../vyak-lexer" }
+
+[dev-dependencies]
+proptest = { workspace = true }

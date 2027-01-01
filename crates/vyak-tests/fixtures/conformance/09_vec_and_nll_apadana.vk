@@ -1,0 +1,17 @@
+gana Packet { label: str }
+
+sutra drop_pkt(p:karma: Packet) -> unit {
+}
+
+sutra main() -> unit {
+    let p: Packet = Packet { label: "vyak-nll" };
+    let view:karana = p.label:apadana;
+    println(view:karana);
+    drop_pkt(p:karma);
+
+    let v: Vec<i64> = vec_with_capacity(4);
+    vec_push(v:karta, 11);
+    vec_push(v:karta, 22);
+    println(vec_len(v:karana):karana);
+    println(vec_get(v:karana, 1):karana);
+}

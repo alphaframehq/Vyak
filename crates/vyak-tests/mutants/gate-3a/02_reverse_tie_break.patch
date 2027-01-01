@@ -1,0 +1,27 @@
+--- a/crates/vyak-mir/src/dag.rs
++++ b/crates/vyak-mir/src/dag.rs
+@@ -31,20 +31,20 @@
+         }
+     }
+ 
+-    let mut ready: BinaryHeap<Reverse<usize>> = BinaryHeap::new();
++    let mut ready: BinaryHeap<usize> = BinaryHeap::new();
+     for (idx, &deg) in indegree.iter().enumerate() {
+         if deg == 0 {
+-            ready.push(Reverse(idx));
++            ready.push(idx);
+         }
+     }
+ 
+     let mut order = Vec::with_capacity(node_count);
+-    while let Some(Reverse(u)) = ready.pop() {
++    while let Some(u) = ready.pop() {
+         order.push(u);
+         for &v in &adj[u] {
+             indegree[v] -= 1;
+             if indegree[v] == 0 {
+-                ready.push(Reverse(v));
++                ready.push(v);
+             }
+         }
+     }

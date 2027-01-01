@@ -1,0 +1,11 @@
+--- a/crates/vyak-mir/src/borrow.rs
++++ b/crates/vyak-mir/src/borrow.rs
+@@ -298,7 +298,7 @@
+                     let joined = match (s_then, s_else) {
+                         (OwnState::Owned, OwnState::Owned) => OwnState::Owned,
+                         (OwnState::Moved, OwnState::Moved) => OwnState::Moved,
+-                        _ => OwnState::MaybeMoved,
++                        _ => OwnState::Owned,
+                     };
+                     state.vars.insert(name, (joined, ty));
+                 }

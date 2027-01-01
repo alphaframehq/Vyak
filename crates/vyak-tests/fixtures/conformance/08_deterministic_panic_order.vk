@@ -1,0 +1,5 @@
+sutra main() -> i64 {
+    let first: i64 = 10 / 0;
+    let second: i64 = 9223372036854775807 + 1;
+    phala first + second;
+}

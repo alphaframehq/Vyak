@@ -1,0 +1,20 @@
+[package]
+name = "vyak-codegen-cranelift"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cranelift native AOT machine-code backend for Vyak"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-parser = { path = "../vyak-parser" }
+vyak-hir = { path = "../vyak-hir" }
+vyak-mir = { path = "../vyak-mir" }
+cranelift-codegen = { workspace = true }
+cranelift-frontend = { workspace = true }
+cranelift-module = { workspace = true }
+cranelift-object = { workspace = true }
+target-lexicon = { workspace = true }

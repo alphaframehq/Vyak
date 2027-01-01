@@ -1,0 +1,6 @@
+{
+  "scheme": "Ed25519+SLH-DSA-SHAKE-128f",
+  "fingerprint": "83c277757fbd8e966a250a1bb5c33e671c2ab785aa6afecd8720132d91613110",
+  "pk_ed25519": "951133d9d5451ccb11504ba071df8bc5790261156056263dcc7559f1e20fd159",
+  "pk_slh_dsa": "f7ee3afbdd2129e0ce558b41bfbf823038f2c9ccc70399e25e21747a8704835a"
+}

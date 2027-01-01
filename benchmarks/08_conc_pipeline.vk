@@ -1,0 +1,91 @@
+@pure
+sutra work_hash(seed:karma: i64, rounds:karma: i64) -> i64 {
+    let h:karta: i64 = (seed * 131 + 17) % 1000000007;
+    let r:karta: i64 = 0;
+    chakra r < rounds {
+        h = (h * 1103515245 + 12345) % 1000000007;
+        r = r + 1;
+    }
+    phala h;
+}
+
+sutra run_worker(ch_in:karana: Chan<i64>, ch_out:karana: Chan<i64>, rounds:karma: i64) -> i64 {
+    let processed:karta: i64 = 0;
+    let running:karta: bool = true;
+    chakra running {
+        let v: i64 = recv(ch_in:karana);
+        yadi v < 0 {
+            send(ch_out:karana, -1:karma);
+            running = false;
+        } anyatha {
+            let out: i64 = work_hash(v:karma, rounds:karma);
+            send(ch_out:karana, out:karma);
+            processed = processed + 1;
+        }
+    }
+    phala processed;
+}
+
+sutra main() -> i64 {
+    let ch_in1: Chan<i64> = chan<i64>(16);
+    let ch_in2: Chan<i64> = chan<i64>(16);
+    let ch_out1: Chan<i64> = chan<i64>(16);
+    let ch_out2: Chan<i64> = chan<i64>(16);
+    let ch_done: Chan<i64> = chan<i64>(2);
+
+    let items_per_worker: i64 = 200;
+    let rounds: i64 = 500;
+    let prod_ok:karta: i64 = 0;
+    let w1_ok:karta: i64 = 0;
+    let w2_ok:karta: i64 = 0;
+    let cons_ok:karta: i64 = 0;
+
+    scope {
+        let tp: Task<i64> = spawn {
+            let k:karta: i64 = 1;
+            chakra k <= items_per_worker {
+                send(ch_in1:karana, k:karma);
+                send(ch_in2:karana, (k + 10000):karma);
+                k = k + 1;
+            }
+            send(ch_in1:karana, -1:karma);
+            send(ch_in2:karana, -1:karma);
+            phala items_per_worker;
+        };
+        let t1: Task<i64> = spawn {
+            phala run_worker(ch_in1:karana, ch_out1:karana, rounds:karma);
+        };
+        let t2: Task<i64> = spawn {
+            phala run_worker(ch_in2:karana, ch_out2:karana, rounds:karma);
+        };
+        let tc: Task<i64> = spawn {
+            let total_acc:karta: i64 = 0;
+            let n:karta: i64 = 0;
+            let open:karta: bool = true;
+            chakra open {
+                let a: i64 = recv(ch_out1:karana);
+                let b: i64 = recv(ch_out2:karana);
+                yadi a < 0 || b < 0 {
+                    open = false;
+                } anyatha {
+                    total_acc = (total_acc * 31 + a + b) % 1000000007;
+                    n = n + 2;
+                }
+            }
+            send(ch_done:karana, n:karma);
+            send(ch_done:karana, total_acc:karma);
+            phala n;
+        };
+        prod_ok = join(tp:karma);
+        w1_ok = join(t1:karma);
+        w2_ok = join(t2:karma);
+        cons_ok = join(tc:karma);
+    }
+
+    let final_count: i64 = recv(ch_done:karana);
+    let final_checksum: i64 = recv(ch_done:karana);
+    let _check: i64 = prod_ok + w1_ok + w2_ok + cons_ok;
+    println(final_count:karana);
+    println(final_checksum:karana);
+    phala 0;
+}

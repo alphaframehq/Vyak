@@ -1,0 +1,14 @@
+[package]
+name = "vyak-hir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HIR lowering, strict typing, generics monomorphization, anuvritti, pratyahara bitmasks, and Paribhasha dispatch"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-lexer = { path = "../vyak-lexer" }
+vyak-parser = { path = "../vyak-parser" }

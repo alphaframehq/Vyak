@@ -1,0 +1,15 @@
+sutra main() -> unit {
+    let raw: str = "{\"name\":\"vyak\",\"ver\":2}";
+    println(json_validate(raw:karana):karana);
+    println(json_has(raw:karana, "ver"):karana);
+    println(json_get(raw:karana, "name"):karana);
+    println(json_quote("hi \"vyak\""):karana);
+
+    let p: str = "/tmp/vyak_v02_fs_fixture.txt";
+    write_file(p:karana, "hello ");
+    append_file(p:karana, "v0.2");
+    println(file_exists(p:karana):karana);
+    println(read_file(p:karana):karana);
+    delete_file(p:karana);
+    println(file_exists(p:karana):karana);
+}

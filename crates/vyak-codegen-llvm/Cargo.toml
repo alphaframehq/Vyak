@@ -1,0 +1,15 @@
+[package]
+name = "vyak-codegen-llvm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Vyak textual LLVM IR backend, wasm32-wasip1 WASI emitter, validator, and in-process WASI VM"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-hir = { path = "../vyak-hir" }
+vyak-mir = { path = "../vyak-mir" }
+vyak-parser = { path = "../vyak-parser" }

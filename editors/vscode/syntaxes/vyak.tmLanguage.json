@@ -1,0 +1,144 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Vyak",
+  "scopeName": "source.vyak",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#attributes"
+    },
+    {
+      "include": "#vibhakti"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.vyak",
+          "match": "///.*$"
+        },
+        {
+          "name": "comment.line.double-slash.vyak",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.vyak",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.vyak",
+          "begin": "b?\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.vyak",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "name": "storage.modifier.attribute.vyak",
+          "match": "@(pure|cap|secret|requires|ensures|anuvritti|apavada|priority)\\b"
+        }
+      ]
+    },
+    "vibhakti": {
+      "patterns": [
+        {
+          "name": "entity.other.attribute-name.vibhakti.vyak",
+          "match": ":(karta|karma|karana|sampradana|apadana|adhikarana)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.vyak",
+          "match": "\\b0x[0-9a-fA-F_]+(_(i32|i64|u32|u64))?\\b"
+        },
+        {
+          "name": "constant.numeric.float.vyak",
+          "match": "\\b[0-9]+\\.[0-9]+([eE][+-]?[0-9]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.vyak",
+          "match": "\\b[0-9]+(_(i32|i64|u32|u64))?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.vyak",
+          "match": "\\b(yadi|anyatha|chakra|phala|scope|spawn|match|where|pratishedha)\\b"
+        },
+        {
+          "name": "keyword.declaration.vyak",
+          "match": "\\b(sutra|gana|pratyahara|type|const|let|import|extern|apavada|as)\\b"
+        },
+        {
+          "name": "constant.language.boolean.vyak",
+          "match": "\\b(true|false)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.primitive.vyak",
+          "match": "\\b(i32|i64|u32|u64|f64|bool|str|bytes|unit)\\b"
+        },
+        {
+          "name": "entity.name.type.container.vyak",
+          "match": "\\b(Map|Set|Vec|Chan|Task|Option|Result|PqKeyPair)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.stdlib.vyak",
+          "match": "\\b(map_new|map_insert|map_get|map_get_or|map_remove|map_contains|map_len|map_keys|map_values|set_new|set_insert|set_remove|set_contains|set_len|set_values|json_parse|json_field|json_canonical|json_serialize_str_map|json_parse_raw|json_field_raw|json_serialize_map|json_validate|json_has|json_get|json_set|json_quote|http_get|http_post|http_request|http_status|http_body|http_request_raw|log_info|log_warn|log_error|log_json|crypto_sha3_256|crypto_sha3_512|crypto_hybrid_pk|crypto_hybrid_sk|crypto_hybrid_sign|crypto_hybrid_verify|crypto_kem_pk|crypto_kem_sk|crypto_kem_encaps|crypto_kem_decaps|crypto_kdf|crypto_aead_seal|crypto_aead_open|pqc_sha3_256|pqc_sha3_512|pqc_hybrid_pk|pqc_hybrid_sk|pqc_hybrid_sign|pqc_hybrid_verify|pqc_kem_pk|pqc_kem_sk|pqc_kem_encaps|pqc_kem_decaps|pqc_kdf|pqc_aead_seal|pqc_aead_open|pqc_aead_seal_ad|pqc_aead_open_ad|pqc_ct_eq|vec_new|vec_with_capacity|vec_push|vec_pop|vec_clear|vec_len|vec_get|str_len|str_concat|str_contains|str_starts_with|str_ends_with|str_replace|str_trim|str_split|str_slice|str_index_of|parse_i64|i64_to_str|f64_to_str|println|print|read_file|write_file|file_exists|clock_now_ns|rng_i64|chan|send|recv|join|yield_task|panic)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.vyak",
+          "match": "(->|=>|==|!=|<=|>=|&&|\\|\\||[+\\-*/%=<>!&|])"
+        }
+      ]
+    }
+  }
+}

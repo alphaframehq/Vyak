@@ -1,0 +1,24 @@
+[package]
+name = "vyak-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Vyak CLI toolchain (vk) and Model Context Protocol server (vk mcp)"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "vk"
+path = "src/main.rs"
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-lexer = { path = "../vyak-lexer" }
+vyak-parser = { path = "../vyak-parser" }
+vyak-hir = { path = "../vyak-hir" }
+vyak-mir = { path = "../vyak-mir" }
+vyak-vm = { path = "../vyak-vm" }
+vyak-codegen-cranelift = { path = "../vyak-codegen-cranelift" }
+vyak-codegen-llvm = { path = "../vyak-codegen-llvm" }
+vyak-lsp = { path = "../vyak-lsp" }

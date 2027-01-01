@@ -1,0 +1,11 @@
+--- a/crates/vyak-hir/src/lib.rs
++++ b/crates/vyak-hir/src/lib.rs
+@@ -1996,7 +1996,7 @@
+                 .into_iter()
+                 .filter(|c| c.sig.priority == Some(max_prio))
+                 .collect();
+-            if best_prio.len() > 1 {
++            if false && best_prio.len() > 1 {
+                 return Err(Diagnostic::error(
+                     "E_TY04_AMBIGUOUS_DISPATCH",
+                     format!(

@@ -1,0 +1,39 @@
+// Post-Quantum Cryptography Conformance:
+// - FIPS 202 SHA3-256 (`pqc_sha3_256`) & constant-time comparison (`pqc_ct_eq`)
+// - ML-KEM-512 Module-LWE KEM + FO IND-CCA2 (`pqc_kem_*`)
+// - Stateless FORS hash-based PQ digital signatures (`pqc_sign_*`)
+
+sutra main() -> i64 {
+    let digest: str = pqc_sha3_256("abc":karana);
+    let expected: str = "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532";
+    let hash_ok: bool = pqc_ct_eq(digest:karana, expected:karana);
+
+    let kem_pub: str = pqc_kem_pk("vyak-kem-seed":karana);
+    let kem_sec: str = pqc_kem_sk("vyak-kem-seed":karana);
+    let bundle: str = pqc_kem_encaps(kem_pub:karana, "session-42":karana);
+    let ct: str = pqc_kem_ct(bundle:karana);
+    let ss_alice: str = pqc_kem_ss(bundle:karana);
+    let ss_bob: str = pqc_kem_decaps(kem_sec:karana, ct:karana);
+    let kem_ok: bool = pqc_ct_eq(ss_alice:karana, ss_bob:karana);
+
+    let sig_pub: str = pqc_sign_pk("vyak-sign-seed":karana);
+    let sig_sec: str = pqc_sign_sk("vyak-sign-seed":karana);
+    let sig: str = pqc_sign(sig_sec:karana, "post-quantum-verified":karana);
+    let sig_ok: bool = pqc_sign_verify(sig_pub:karana, "post-quantum-verified":karana, sig:karana);
+    let sig_tamper: bool = pqc_sign_verify(sig_pub:karana, "tampered":karana, sig:karana);
+
+    let session_key: str = pqc_kdf(ss_bob:karana, "vyak-v0.3-aead":karana);
+    let sealed: str = pqc_aead_seal(session_key:karana, "nonce-001":karana, "zero-gc-pqc":karana);
+    let aead_ok: bool = pqc_aead_verify(session_key:karana, "nonce-001":karana, sealed:karana);
+    let aead_bad_nonce: bool = pqc_aead_verify(session_key:karana, "bad-nonce":karana, sealed:karana);
+    let plain: str = pqc_aead_open(session_key:karana, "nonce-001":karana, sealed:karana);
+
+    println(hash_ok:karana);
+    println(kem_ok:karana);
+    println(sig_ok:karana);
+    println(sig_tamper:karana);
+    println(aead_ok:karana);
+    println(aead_bad_nonce:karana);
+    println(plain:karana);
+    phala 0;
+}

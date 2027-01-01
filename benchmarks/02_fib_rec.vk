@@ -1,0 +1,13 @@
+@pure
+sutra fib(n:karma: i64) -> i64 {
+    yadi n <= 1 {
+        phala n;
+    }
+    phala fib(n - 1) + fib(n - 2);
+}
+
+sutra main() -> i64 {
+    let ans: i64 = fib(26);
+    println(ans:karana);
+    phala 0;
+}

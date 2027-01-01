@@ -1,0 +1,40 @@
+// Generic pratyahara<T> tagged unions (Option<T>, Result<T, E>) & String/Parse Stdlib
+pratyahara Opt<T> {
+    Some(T),
+    None,
+}
+
+pratyahara Res<T, E> {
+    Ok(T),
+    Err(E),
+}
+
+sutra unwrap_opt<T>(o:karana: Opt<T>, fallback:karma: T) -> T {
+    let out: T = match o {
+        Opt::Some(v) => v,
+        Opt::None => fallback,
+    };
+    phala out;
+}
+
+sutra main() -> i64 {
+    let a: Opt<i64> = Opt::Some(20);
+    let b: Opt<i64> = Opt::None;
+    let r: Res<i64, str> = Res::<i64, str>::Ok(22);
+
+    let rval: i64 = match r {
+        Res::Ok(n) => n,
+        Res::Err(e) => 0,
+    };
+
+    let raw: str = str_trim("  vyak:20:22  ":karana);
+    let parts: Vec<str> = str_split(raw:karana, ":":karana);
+    let has_tag: bool = str_contains(parts[0]:karana, "vy":karana);
+    let parsed: i64 = parse_i64(parts[1]:karana);
+    let back: str = i64_to_str(unwrap_opt(b:karana, rval):karma);
+
+    println(has_tag:karana);
+    println((unwrap_opt(a:karana, 0) + parsed):karana);
+    println(back:karana);
+    phala 0;
+}

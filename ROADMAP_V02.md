@@ -1,0 +1,11 @@
+# Vyak v0.2 Roadmap (Completed)
+
+- [x] Multi-threaded parallel Karaka DAG execution (`MirDag::parallel_waves`, `vyak_vm::run_source_parallel`, `vk run --parallel`)
+- [x] `std::json` parser and serializer (`json_validate`, `json_has`, `json_get`, `json_quote`)
+- [x] User-facing `extern "C"` FFI declarations (Parser, HIR, MIR, Cranelift C-ABI linking, VM math intrinsics, LLVM IR)
+- [x] Extended `std::fs` filesystem operations (`file_exists`, `append_file`, `delete_file`, `create_dir`)
+- [x] `vk fmt` source code formatter (`vk fmt <path> [--check]`)
+- [x] Automated performance benchmark suites (`vk bench <file.vk> [--iters N]`, `crates/vyak-tests/tests/benchmarks.rs`)
+- [x] LLVM IR backend (`vyak-codegen-llvm`, `vk build --emit llvm-ir`)
+- [x] `wasm32-wasip1` compilation target (`vk build --target wasm32-wasip1`, WASI Preview 1 `.wasm` emitter)
+- [x] `vyak-lsp` Language Server Protocol daemon (`crates/vyak-lsp`, `vk lsp`)

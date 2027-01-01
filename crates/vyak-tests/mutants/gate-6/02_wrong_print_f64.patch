@@ -1,0 +1,12 @@
+--- a/crates/vyak-codegen-cranelift/src/lib.rs
++++ b/crates/vyak-codegen-cranelift/src/lib.rs
+@@ -880,7 +880,8 @@
+                         self.call_rt(self.rt.print_u64, &[val, nl]);
+                     }
+                     Ty::F64 => {
+-                        self.call_rt(self.rt.print_f64, &[val, nl]);
++                        let iv = self.builder.ins().fcvt_to_sint_sat(types::I64, val);
++                        self.call_rt(self.rt.print_i64, &[iv, nl]);
+                     }
+                     Ty::Bool => {
+                         let b8 = self.builder.ins().ireduce(types::I8, val);

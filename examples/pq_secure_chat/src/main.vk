@@ -1,0 +1,33 @@
+import "std/prelude";
+
+sutra main() -> i64 {
+    let alice_kem: PqKeyPair = pq_kem_pair("alice-ephemeral-seed":karana);
+    let bob_sig: PqKeyPair = pq_sign_pair("bob-identity-seed":karana);
+
+    let bundle: str = pqc_kem_encaps(alice_kem.pk:karana, "session-nonce-1":karana);
+    let ct: str = pqc_kem_ct(bundle:karana);
+    let ss_bob: str = pqc_kem_ss(bundle:karana);
+    let ss_alice: str = pqc_kem_decaps(alice_kem.sk:karana, ct:karana);
+
+    yadi !pqc_ct_eq(ss_alice:karana, ss_bob:karana) {
+        phala 1;
+    }
+
+    let enc_key: str = pqc_kdf(ss_alice:karana, "chat-aead-v1":karana);
+    let header: str = "sender=bob|epoch=1";
+    let sealed: str = pqc_aead_seal_ad(enc_key:karana, "msg-1":karana, header:karana, "hello quantum-safe vyak":karana);
+    let sig: str = pqc_sign(bob_sig.sk:karana, sealed:karana);
+
+    yadi pqc_sign_verify(bob_sig.pk:karana, sealed:karana, sig:karana) {
+        yadi pqc_aead_verify_ad(enc_key:karana, "msg-1":karana, header:karana, sealed:karana) {
+            yadi pqc_aead_verify_ad(enc_key:karana, "msg-1":karana, "sender=eve|epoch=1":karana, sealed:karana) {
+                phala 2;
+            }
+            let opened: str = pqc_aead_open_ad(enc_key:karana, "msg-1":karana, header:karana, sealed:karana);
+            let res: Result<str, str> = Result::<str, str>::Ok(opened:karma);
+            println(result_unwrap_or(res:karana, "err":karma):karana);
+            phala 0;
+        }
+    }
+    phala 1;
+}

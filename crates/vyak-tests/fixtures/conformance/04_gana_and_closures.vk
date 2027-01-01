@@ -1,0 +1,9 @@
+gana Rect { w: i64, h: i64 }
+
+sutra main() -> unit {
+    let r: Rect = Rect { w: 6, h: 7 };
+    let scale = |k:karana: i64| -> i64 {
+        phala (r.w * r.h) + k;
+    };
+    println(scale(8):karana);
+}
