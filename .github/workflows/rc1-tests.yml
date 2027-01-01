@@ -7,18 +7,20 @@ on:
 permissions:
   contents: read
 
+env:
+  TEST_SHA: 514d425a3802cd8478556ce2ffbe7bc03ed3b391
+
 jobs:
-  verify:
-    name: Rust 1.88 and four backends
+  quality:
+    name: Format, coverage, typecheck and Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       RUST_TEST_THREADS: "1"
       PROPTEST_CASES: "2000"
       CARGO_TERM_COLOR: never
-      TEST_SHA: 457bc7c925449c6fa8919826318f313c7c2ff921
     steps:
-      - name: Check out the exact PR 2 revision
+      - name: Check out the exact compiler revision
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ env.TEST_SHA }}
@@ -43,13 +45,6 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: cargo fmt --all -- --check
 
-      - name: Build debug runtime
-        id: runtime
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: |
-          cargo build --locked -p vyak-runtime
-          test -s target/debug/libvyak_rt.a
-
       - name: Type check all targets
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: cargo check --locked --workspace --all-targets
@@ -62,17 +57,112 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: cargo clippy --locked -p vyak-tests --all-targets --features differential -- -D warnings
 
+  tests:
+    name: Unit, integration and doc tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUST_TEST_THREADS: "1"
+      PROPTEST_CASES: "2000"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the exact compiler revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TEST_SHA }}
+          persist-credentials: false
+
+      - name: Verify source and tools
+        id: setup
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          rustc -Vv
+          cargo -V
+          clang --version
+          cc --version
+          python3 --version
+
+      - name: Build debug runtime
+        id: runtime
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          cargo build --locked -p vyak-runtime
+          test -s target/debug/libvyak_rt.a
+
       - name: Workspace unit, integration and doc tests
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         env:
           VYAK_RT_LIB: ${{ github.workspace }}/target/debug/libvyak_rt.a
         run: cargo test --locked --workspace --no-fail-fast
 
+  differential:
+    name: Differential backend tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUST_TEST_THREADS: "1"
+      PROPTEST_CASES: "2000"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the exact compiler revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TEST_SHA }}
+          persist-credentials: false
+
+      - name: Verify source and tools
+        id: setup
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          rustc -Vv
+          cargo -V
+          clang --version
+          cc --version
+          python3 --version
+
+      - name: Build debug runtime
+        id: runtime
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          cargo build --locked -p vyak-runtime
+          test -s target/debug/libvyak_rt.a
+
       - name: Differential tests
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         env:
           VYAK_RT_LIB: ${{ github.workspace }}/target/debug/libvyak_rt.a
         run: cargo test --locked -p vyak-tests --features differential --test diff_backends
+
+  release:
+    name: Release, examples and four-backend matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUST_TEST_THREADS: "1"
+      PROPTEST_CASES: "2000"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the exact compiler revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TEST_SHA }}
+          persist-credentials: false
+
+      - name: Verify source and tools
+        id: setup
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          rustc -Vv
+          cargo -V
+          clang --version
+          cc --version
+          python3 --version
 
       - name: Build release workspace
         id: release
