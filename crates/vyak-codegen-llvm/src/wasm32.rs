@@ -421,6 +421,12 @@ impl<'a> WasmEmitter<'a> {
             }
         }
 
+        let zero = self.intern_bytes(b"division by zero\n");
+        let add_overflow = self.intern_bytes(b"integer overflow in i64 add\n");
+        let sub_overflow = self.intern_bytes(b"integer overflow in i64 sub\n");
+        let mul_overflow = self.intern_bytes(b"integer overflow in i64 mul\n");
+        let div_overflow = self.intern_bytes(b"integer overflow in i64 div\n");
+        let rem_overflow = self.intern_bytes(b"integer overflow in i64 rem\n");
         let heap_base = ((self.data_base + self.data_bytes.len() as u32 + 7) & !7).max(4096);
 
         let helper_bodies = vec![
@@ -496,11 +502,11 @@ impl<'a> WasmEmitter<'a> {
             emit_pqc_kem_split_helper(false),
             emit_pqc_kem_split_helper(true),
             emit_pqc_kem_decaps_helper(),
-            emit_i64_checked_op_helper(0),
-            emit_i64_checked_op_helper(1),
-            emit_i64_checked_op_helper(2),
-            emit_i64_checked_op_helper(3),
-            emit_i64_checked_op_helper(4),
+            emit_i64_checked_op_helper(0, add_overflow, zero),
+            emit_i64_checked_op_helper(1, sub_overflow, zero),
+            emit_i64_checked_op_helper(2, mul_overflow, zero),
+            emit_i64_checked_op_helper(3, div_overflow, zero),
+            emit_i64_checked_op_helper(4, rem_overflow, zero),
         ];
         let start_body = emit_start_wrapper(main_idx, &main_ret_ty);
 
@@ -1229,26 +1235,8 @@ impl<'a, 'b> WasmFnCtx<'a, 'b> {
                 self.code.extend_from_slice(&[0x50, 0x04, 0x40]);
                 let mut msg = message.clone();
                 msg.push('\n');
-                let (ptr, len) = self.emitter.intern_bytes(msg.as_bytes());
-                self.code.push(0x41);
-                write_sleb(self.code, 0);
-                self.code.push(0x41);
-                write_sleb(self.code, ptr as i64);
-                self.code.extend_from_slice(&[0x36, 0x02, 0x00]);
-                self.code.push(0x41);
-                write_sleb(self.code, 4);
-                self.code.push(0x41);
-                write_sleb(self.code, len as i64);
-                self.code.extend_from_slice(&[0x36, 0x02, 0x00]);
-                self.code
-                    .extend_from_slice(&[0x41, 0x02, 0x41, 0x00, 0x41, 0x01, 0x41, 0x08]);
-                self.code
-                    .extend_from_slice(&[0x10, FN_FD_WRITE as u8, 0x1a]);
-                self.code.push(0x41);
-                write_sleb(self.code, 101);
-                self.code.push(0x10);
-                write_uleb(self.code, FN_PROC_EXIT);
-                self.code.push(0x00);
+                let diagnostic = self.emitter.intern_bytes(msg.as_bytes());
+                emit_panic(self.code, diagnostic);
                 self.code.push(0x0b);
             }
             MirStmt::Scope { body, .. } => {
@@ -2907,6 +2895,26 @@ fn emit_pqc_ct_eq_helper() -> Vec<u8> {
     b
 }
 
+// Share the WASI stderr path for assertions and checked arithmetic. Scratch
+// memory reserves bytes 0..8 for the iovec and 8..12 for the written count.
+pub(crate) fn emit_panic(b: &mut Vec<u8>, (ptr, len): (u32, u32)) {
+    c_i32(b, 0);
+    c_i32(b, i64::from(ptr));
+    b.extend_from_slice(&[0x36, 0x02, 0x00]);
+    c_i32(b, 4);
+    c_i32(b, i64::from(len));
+    b.extend_from_slice(&[0x36, 0x02, 0x00]);
+    c_i32(b, 2);
+    c_i32(b, 0);
+    c_i32(b, 1);
+    c_i32(b, 8);
+    call(b, FN_FD_WRITE);
+    b.push(0x1a); // drop errno
+    c_i32(b, i64::from(vyak_span::primitives::PANIC_EXIT_CODE));
+    call(b, FN_PROC_EXIT);
+    b.push(0x00); // unreachable
+}
+
 fn emit_print_str_helper() -> Vec<u8> {
     let mut b = vec![0x00];
     b.extend_from_slice(&[0x41, 0x00, 0x20, 0x00, 0x36, 0x02, 0x00]);
@@ -4197,4 +4205,43 @@ fn lower_mir_block_to_cfg<'a>(
         }
     }
     flush_linear_cfg(&mut pending_rev, cont, cfg)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{compile_source_to_wasm32_with_opt, execute_wasm32_wasip1, validate_wasm32_module};
+    use vyak_mir::OptLevel;
+
+    #[test]
+    fn checked_i64_traps_report_the_first_cause() {
+        // [RT-03|P4] [DG-04|P3a]
+        let cases = [
+            ("hi + 1", "integer overflow in i64 add"),
+            ("lo - 1", "integer overflow in i64 sub"),
+            ("hi * 2", "integer overflow in i64 mul"),
+            ("lo * -1", "integer overflow in i64 mul"),
+            ("lo / -1", "integer overflow in i64 div"),
+            ("lo % -1", "integer overflow in i64 rem"),
+            ("10 / 0", "division by zero"),
+            ("10 % 0", "division by zero"),
+            ("(10 / 0) + (hi + 1)", "division by zero"),
+        ];
+        for (expr, cause) in cases {
+            let src = format!(
+                "sutra main() -> i64 {{
+                    let hi: i64 = 9223372036854775807;
+                    let lo: i64 = -hi - 1;
+                    phala {expr};
+                }}"
+            );
+            for opt in [OptLevel::O0, OptLevel::O2, OptLevel::O3] {
+                let wasm = compile_source_to_wasm32_with_opt("trap.vk", &src, opt).unwrap();
+                validate_wasm32_module(&wasm).unwrap();
+                let out = execute_wasm32_wasip1(&wasm).unwrap();
+                assert_eq!(out.exit_code, 101, "{expr} at {opt:?}");
+                assert!(out.stdout.is_empty());
+                assert_eq!(out.stderr, format!("{cause}\n"), "{expr} at {opt:?}");
+            }
+        }
+    }
 }

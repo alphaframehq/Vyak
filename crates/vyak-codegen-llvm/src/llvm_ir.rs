@@ -301,9 +301,11 @@ impl<'a> LlvmEmitter<'a> {
             }
         }
 
+        let entry_start = self.body_out.len();
         let mut fc = FnLlvm {
             emitter: self,
             slots: HashMap::new(),
+            entry_allocas: String::new(),
             next_reg: 0,
             next_lbl: 0,
             terminated: false,
@@ -331,6 +333,8 @@ impl<'a> LlvmEmitter<'a> {
             let zero = if s.ret_ty == Ty::F64 { "0.0" } else { "0" };
             fc.line(&format!("ret {} {zero}", ll_ty(&s.ret_ty)));
         }
+        let entry_allocas = fc.entry_allocas;
+        self.body_out.insert_str(entry_start, &entry_allocas);
         self.body_out.push_str("}\n\n");
         if s.is_closure_fn && s.ret_ty == Ty::F64 {
             let tname = format!("@__vyak_spawn_f64_thunk_{}", s.id.0);
@@ -344,6 +348,7 @@ impl<'a> LlvmEmitter<'a> {
 struct FnLlvm<'a, 'b> {
     emitter: &'a mut LlvmEmitter<'b>,
     slots: HashMap<String, (String, &'static str)>,
+    entry_allocas: String,
     next_reg: usize,
     next_lbl: usize,
     terminated: bool,
@@ -480,7 +485,10 @@ impl<'a, 'b> FnLlvm<'a, 'b> {
         }
         let slot = format!("%slot_{}", self.next_reg);
         self.next_reg += 1;
-        self.line(&format!("{slot} = alloca {ty}"));
+        // Match arms can reuse a binding name. Its address must dominate both
+        // arms, while initialization stays on the path that binds the value.
+        self.entry_allocas
+            .push_str(&format!("  {slot} = alloca {ty}\n"));
         self.slots.insert(name.to_string(), (slot.clone(), ty));
         slot
     }
@@ -1978,5 +1986,29 @@ impl<'a, 'b> FnLlvm<'a, 'b> {
                 r
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::compile_source_to_llvm_ir;
+
+    #[test]
+    fn match_arm_slots_dominate_both_branches_at_o0() {
+        let src = r#"
+            pratyahara Choice { Left(i64), Right(i64) }
+            sutra main() -> i64 {
+                let item: Choice = Choice::Right(42);
+                let value: i64 = match item {
+                    Choice::Left(n) => n + 1,
+                    Choice::Right(n) => n,
+                };
+                phala value;
+            }
+        "#;
+        let ir = compile_source_to_llvm_ir("arms.vk", src, "x86_64-unknown-linux-gnu").unwrap();
+        let (entry, arms) = ir.split_once("br i1 ").expect("expected a match branch");
+        assert!(entry.contains(" = alloca i64"));
+        assert!(!arms.contains(" = alloca "), "branch-local slot in {ir}");
     }
 }
