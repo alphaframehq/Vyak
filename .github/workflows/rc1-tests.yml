@@ -1,0 +1,155 @@
+name: Vyak RC1 verification
+
+on:
+  push:
+    branches: [ci/rc1-verification]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Rust 1.88 and four backends
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUST_TEST_THREADS: "1"
+      PROPTEST_CASES: "2000"
+      CARGO_TERM_COLOR: never
+      TEST_SHA: 457bc7c925449c6fa8919826318f313c7c2ff921
+    steps:
+      - name: Check out the exact PR 2 revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TEST_SHA }}
+          persist-credentials: false
+
+      - name: Verify source and tools
+        id: setup
+        run: |
+          test "$(git rev-parse HEAD)" = "$TEST_SHA"
+          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          rustc -Vv
+          cargo -V
+          clang --version
+          cc --version
+          python3 --version
+
+      - name: Rule reference coverage
+        run: python3 scripts/check_coverage.py --phase 7
+
+      - name: Format
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: cargo fmt --all -- --check
+
+      - name: Build debug runtime
+        id: runtime
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          cargo build --locked -p vyak-runtime
+          test -s target/debug/libvyak_rt.a
+
+      - name: Type check all targets
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: cargo check --locked --workspace --all-targets
+
+      - name: Workspace Clippy
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Differential Clippy
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: cargo clippy --locked -p vyak-tests --all-targets --features differential -- -D warnings
+
+      - name: Workspace unit, integration and doc tests
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        env:
+          VYAK_RT_LIB: ${{ github.workspace }}/target/debug/libvyak_rt.a
+        run: cargo test --locked --workspace --no-fail-fast
+
+      - name: Differential tests
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        env:
+          VYAK_RT_LIB: ${{ github.workspace }}/target/debug/libvyak_rt.a
+        run: cargo test --locked -p vyak-tests --features differential --test diff_backends
+
+      - name: Build release workspace
+        id: release
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          cargo build --locked --release --workspace
+          test -x target/release/vk
+          test -s target/release/libvyak_rt.a
+
+      - name: Check locked examples
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        env:
+          VYAK_RT_LIB: ${{ github.workspace }}/target/release/libvyak_rt.a
+        run: |
+          target/release/vk schema --json > /dev/null
+          target/release/vk explain E_KR02_USE_AFTER_MOVE --json
+          target/release/vk check examples/deterministic_api_service --dump-mir > /dev/null
+          target/release/vk verify examples/deterministic_api_service --locked --backend all --json
+          target/release/vk test examples/deterministic_api_service/tests --locked --backend all --json
+          target/release/vk verify examples/pq_secure_chat --locked --backend all --json
+
+      # The all alias excludes LLVM. Fixture 10 writes a fixed path, so run each case serially.
+      - name: Compare conformance output, exit and first error at O0, O2 and O3
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        shell: python
+        env:
+          VYAK_RT_LIB: ${{ github.workspace }}/target/release/libvyak_rt.a
+        run: |
+          import ast
+          import itertools
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          tests = Path("crates/vyak-tests")
+          fixtures = tests / "fixtures/conformance"
+          source = (tests / "tests/conformance.rs").read_text()
+          # The pinned Rust table is a list of literal tuples also valid in Python.
+          section = source.split("fn conformance_vm_executes_all_fixtures_and_rt03()", 1)[1]
+          table = section.split("let cases = ", 1)[1].split("];", 1)[0] + "]"
+          cases = ast.literal_eval(table)
+          names = {case[0] for case in cases}
+          if len(cases) != 19 or len(names) != 19 or names != {f.name for f in fixtures.glob("*.vk")}:
+              sys.exit("Conformance table or fixture inventory changed")
+          engines = ("vm", "native", "wasm", "llvm")
+          levels = ("0", "2", "3")
+          failed = []
+          passed = {engine: 0 for engine in engines}
+          for case, engine, level in itertools.product(cases, engines, levels):
+              name, code, stdout, cause = case
+              key = f"{name} {engine} O{level}"
+              command = ["target/release/vk", "run", fixtures / name, "--backend", engine, "--opt-level", level]
+              try:
+                  result = subprocess.run(command, capture_output=True, timeout=60)
+              except subprocess.TimeoutExpired:
+                  failed.append(key)
+                  print(f"TIMEOUT {key}", flush=True)
+                  continue
+              errors = result.stderr.decode(errors="replace").splitlines()
+              first = next((s for s in errors if s.strip()), "")
+              wrong_cause = cause and (cause not in first or
+                                       (cause == "division by zero" and "overflow" in first) or
+                                       (cause == "overflow" and "division by zero" in first))
+              if result.returncode != code or result.stdout != stdout.encode() or wrong_cause:
+                  failed.append(key)
+                  print(f"FAIL {key} expected exit={code} cause={cause!r} stdout={stdout!r} "
+                        f"got exit={result.returncode} stdout={result.stdout[:200]!r} first={first[:400]!r}", flush=True)
+              else:
+                  passed[engine] += 1
+                  print(f"PASS {key}", flush=True)
+          total = len(cases) * len(levels) * len(engines)
+          summary = f"Conformance {sum(passed.values())}/{total} passed. Per backend {passed}"
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+              print("\n" + summary, file=report)
+              for key in failed:
+                  print(f"- Failed {key}", file=report)
+          if failed or sum(passed.values()) != total:
+              sys.exit(1)
