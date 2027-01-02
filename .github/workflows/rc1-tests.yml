@@ -9,22 +9,44 @@ permissions:
 
 env:
   TEST_SHA: 514d425a3802cd8478556ce2ffbe7bc03ed3b391
+  RUST_TEST_THREADS: "1"
+  PROPTEST_CASES: "2000"
+  CARGO_TERM_COLOR: never
+  PYTHONUTF8: "1"
+  CC: clang
+  LLVM_CLANG: clang
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  quality:
-    name: Format, coverage, typecheck and Clippy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+  platform:
+    name: ${{ matrix.os }} / ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        suite: [tests, release]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     env:
-      RUST_TEST_THREADS: "1"
-      PROPTEST_CASES: "2000"
-      CARGO_TERM_COLOR: never
+      ARCHIVE: ${{ matrix.os == 'windows-latest' && 'vyak_rt.lib' || 'libvyak_rt.a' }}
     steps:
+      - name: Keep fixture and lockfile bytes unchanged
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
       - name: Check out the exact compiler revision
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ env.TEST_SHA }}
           persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
 
       - name: Verify source and tools
         id: setup
@@ -35,147 +57,61 @@ jobs:
           rustc -Vv
           cargo -V
           clang --version
-          cc --version
-          python3 --version
+          python --version
+          python -c "from pathlib import Path; Path('/tmp').mkdir(exist_ok=True)"
 
       - name: Rule reference coverage
-        run: python3 scripts/check_coverage.py --phase 7
+        if: matrix.suite == 'tests'
+        run: python scripts/check_coverage.py --phase 7
 
       - name: Format
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.suite == 'tests' && steps.setup.outcome == 'success' }}
         run: cargo fmt --all -- --check
-
-      - name: Type check all targets
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: cargo check --locked --workspace --all-targets
-
-      - name: Workspace Clippy
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-
-      - name: Differential Clippy
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: cargo clippy --locked -p vyak-tests --all-targets --features differential -- -D warnings
-
-  tests:
-    name: Unit, integration and doc tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      RUST_TEST_THREADS: "1"
-      PROPTEST_CASES: "2000"
-      CARGO_TERM_COLOR: never
-    steps:
-      - name: Check out the exact compiler revision
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ env.TEST_SHA }}
-          persist-credentials: false
-
-      - name: Verify source and tools
-        id: setup
-        run: |
-          test "$(git rev-parse HEAD)" = "$TEST_SHA"
-          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
-          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
-          rustc -Vv
-          cargo -V
-          clang --version
-          cc --version
-          python3 --version
 
       - name: Build debug runtime
         id: runtime
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.suite == 'tests' && steps.setup.outcome == 'success' }}
         run: |
           cargo build --locked -p vyak-runtime
-          test -s target/debug/libvyak_rt.a
+          test -s "target/debug/$ARCHIVE"
+          cargo rustc --locked -p vyak-runtime --lib -- --print native-static-libs
+
+      - name: Type check all targets
+        if: ${{ !cancelled() && matrix.suite == 'tests' && steps.setup.outcome == 'success' }}
+        run: cargo check --locked --workspace --all-targets
+
+      - name: Workspace Clippy
+        if: ${{ !cancelled() && matrix.suite == 'tests' && steps.setup.outcome == 'success' }}
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Differential Clippy
+        if: ${{ !cancelled() && matrix.suite == 'tests' && steps.setup.outcome == 'success' }}
+        run: cargo clippy --locked -p vyak-tests --all-targets --features differential -- -D warnings
 
       - name: Workspace unit, integration and doc tests
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         env:
-          VYAK_RT_LIB: ${{ github.workspace }}/target/debug/libvyak_rt.a
+          VYAK_RT_LIB: ${{ github.workspace }}/target/debug/${{ env.ARCHIVE }}
         run: cargo test --locked --workspace --no-fail-fast
-
-  differential:
-    name: Differential backend tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      RUST_TEST_THREADS: "1"
-      PROPTEST_CASES: "2000"
-      CARGO_TERM_COLOR: never
-    steps:
-      - name: Check out the exact compiler revision
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ env.TEST_SHA }}
-          persist-credentials: false
-
-      - name: Verify source and tools
-        id: setup
-        run: |
-          test "$(git rev-parse HEAD)" = "$TEST_SHA"
-          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
-          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
-          rustc -Vv
-          cargo -V
-          clang --version
-          cc --version
-          python3 --version
-
-      - name: Build debug runtime
-        id: runtime
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: |
-          cargo build --locked -p vyak-runtime
-          test -s target/debug/libvyak_rt.a
 
       - name: Differential tests
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         env:
-          VYAK_RT_LIB: ${{ github.workspace }}/target/debug/libvyak_rt.a
-        run: cargo test --locked -p vyak-tests --features differential --test diff_backends
-
-  release:
-    name: Release, examples and four-backend matrix
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      RUST_TEST_THREADS: "1"
-      PROPTEST_CASES: "2000"
-      CARGO_TERM_COLOR: never
-    steps:
-      - name: Check out the exact compiler revision
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ env.TEST_SHA }}
-          persist-credentials: false
-
-      - name: Verify source and tools
-        id: setup
-        run: |
-          test "$(git rev-parse HEAD)" = "$TEST_SHA"
-          echo "Testing $TEST_SHA on $(uname -sm)" >> "$GITHUB_STEP_SUMMARY"
-          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
-          rustc -Vv
-          cargo -V
-          clang --version
-          cc --version
-          python3 --version
+          VYAK_RT_LIB: ${{ github.workspace }}/target/debug/${{ env.ARCHIVE }}
+        run: cargo test --locked -p vyak-tests --features differential --test diff_backends --no-fail-fast
 
       - name: Build release workspace
         id: release
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.suite == 'release' && steps.setup.outcome == 'success' }}
         run: |
           cargo build --locked --release --workspace
-          test -x target/release/vk
-          test -s target/release/libvyak_rt.a
+          test -s "target/release/$ARCHIVE"
+          target/release/vk --version
 
       - name: Check locked examples
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         env:
-          VYAK_RT_LIB: ${{ github.workspace }}/target/release/libvyak_rt.a
+          VYAK_RT_LIB: ${{ github.workspace }}/target/release/${{ env.ARCHIVE }}
         run: |
           target/release/vk schema --json > /dev/null
           target/release/vk explain E_KR02_USE_AFTER_MOVE --json
@@ -189,7 +125,7 @@ jobs:
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         shell: python
         env:
-          VYAK_RT_LIB: ${{ github.workspace }}/target/release/libvyak_rt.a
+          VYAK_RT_LIB: ${{ github.workspace }}/target/release/${{ env.ARCHIVE }}
         run: |
           import ast
           import itertools
@@ -215,7 +151,7 @@ jobs:
           for case, engine, level in itertools.product(cases, engines, levels):
               name, code, stdout, cause = case
               key = f"{name} {engine} O{level}"
-              command = ["target/release/vk", "run", fixtures / name, "--backend", engine, "--opt-level", level]
+              command = ["target/release/vk.exe" if os.name == "nt" else "target/release/vk", "run", fixtures / name, "--backend", engine, "--opt-level", level]
               try:
                   result = subprocess.run(command, capture_output=True, timeout=60)
               except subprocess.TimeoutExpired:
