@@ -65,17 +65,11 @@ cargo build --locked --release -p vyak-runtime -p vyak-cli -p vyak-lsp
 ./target/release/vk pkg verify app.signed.vkb --pubkey release.pub.json --json
 ```
 
-## Sustained Benchmarks & Performance Highlights
+## Performance measurements
 
-Across 8 cross-language benchmarks (`01_sieve` through `08_conc_pipeline`, verified SHA-256 stdout parity across all backends and languages):
+[Run the eight paired workloads](docs/benchmarks/NATIVE_COMPARISON.md) to compare Cranelift and LLVM at O2 and O3 with optimized Rust, C++20, C and CPython. The runner checks the pinned sources, exit codes and output bytes on every launch. It measures a fresh process for each sample and keeps compilation separate.
 
-- **Canonical JSON Throughput (`07_json_heavy`, 10k parses + lookups)**: Vyak Native `-O3` runs in **105.37 ms** (`18.15 ms` net compute), matching `cc -O3` (`102.33 ms`) and running **2.69x faster than Python 3**.
-- **Large Memory Sieve (`06_sieve_large`, `N = 1,000,000`)**: Vyak Native `-O3` runs in **89.64 ms**, **4.01x faster than Python 3**.
-- **Contract Elision (`04_contract_elision`, 50k iterations)**: MIR `-O3` inlining and guard elision delivers **1.46x VM speedup** (`107.70 ms` -> `73.72 ms`).
-- **Deterministic Concurrency (`08_conc_pipeline`)**: Vyak Native `-O3` completes in **340.55 ms** (**3.03x faster than Python 3**).
-- **Compact Sealed Packaging**: Portable `--release --sealed` `.vkb` bundles stay **~13.0–14.4 KB** (**~260x–370x smaller** than native ELFs).
-
-See [docs/benchmarks/BENCHMARK_REPORT.md](docs/benchmarks/BENCHMARK_REPORT.md) and [benchmarks/run_benchmarks.py](benchmarks/run_benchmarks.py).
+The [previous benchmark report](docs/benchmarks/BENCHMARK_REPORT.md) records an older environment and workload mix. Its JSON comparison used different parse counts and its startup adjustment clipped negative differences. Use the paired runner for new comparisons. Use [the original harness](benchmarks/run_benchmarks.py) for VM and Wasm execution, native compilation and package sizes.
 
 ## Open Security Challenge
 

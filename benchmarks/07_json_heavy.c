@@ -148,18 +148,23 @@ static void free_jval(JVal *v) {
     free(v);
 }
 
-static size_t lookup_len(const char *src, const char *key) {
+static size_t lookup_len(const char *src, const char *key, const char *expected) {
     JParser jp = { src, 0 };
     JVal *root = parse_jval(&jp);
-    size_t out = 0;
+    const char *value = NULL;
     if (root && root->kind == V_OBJ) {
         for (size_t i = 0; i < root->count; i++) {
             if (strcmp(root->entries[i].key, key) == 0) {
-                if (root->entries[i].val->str) out = strlen(root->entries[i].val->str);
+                value = root->entries[i].val->str;
                 break;
             }
         }
     }
+    if (!value || (expected && strcmp(value, expected) != 0)) {
+        free_jval(root);
+        exit(2);
+    }
+    size_t out = strlen(value);
     free_jval(root);
     return out;
 }
@@ -175,8 +180,12 @@ int main(void) {
         size_t len = emit_jval(v, canon, 0);
         canon[len] = '\0';
         free_jval(v);
-        size_t role_len = lookup_len(canon, "role");
-        size_t z_len = lookup_len(canon, "zeta");
+        if (i == 0) {
+            static const char expected[] = "{\"alpha\":1,\"meta\":{\"id\":\"vk-01\",\"k\":7},\"nested\":{\"a\":\"alpha\",\"b\":2},\"role\":\"karana\",\"zeta\":99}";
+            if (len != sizeof(expected) - 1 || memcmp(canon, expected, len) != 0) return 2;
+        }
+        size_t role_len = lookup_len(canon, "role", i == 0 ? "karana" : NULL);
+        size_t z_len = lookup_len(canon, "zeta", i == 0 ? "99" : NULL);
         total_len += (int64_t)len;
         acc = (acc * 131 + (int64_t)role_len + (int64_t)z_len + i) % 1000000007LL;
     }

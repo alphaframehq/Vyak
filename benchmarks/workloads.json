@@ -1,0 +1,108 @@
+{
+  "cases": [
+    {
+      "name": "01_sieve",
+      "stdout": "2262\n987938061\n",
+      "exit": 0,
+      "work": "Sieve through 20,000 inclusive, then count primes and checksum them in ascending order.",
+      "sha256": {
+        "01_sieve.vk": "56a85378c7a2f19884d51431a7594cb87792180a744ea0fc1fe0ebe8d98bbeee",
+        "01_sieve.rs": "f8b9dd7353a145e6d105779a867d643562a76921cadbcd360de146da2eb2796f",
+        "01_sieve.c": "085350bcbae05d2cdc69aeb1e673250343ee5fd7a9f0056f395dbf3ecbdbab5d",
+        "01_sieve.py": "f2ae93b378144f807cb4a9daea4f38d16442c9993a11f0d58407ace667fd7cc4",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "02_fib_rec",
+      "stdout": "121393\n",
+      "exit": 0,
+      "work": "Recursive Fibonacci at n = 26 with both recursive calls and no memoization.",
+      "sha256": {
+        "02_fib_rec.vk": "70ac3136ae149fd6ec588f208571cffc78af0560e4645a8a60e68e963a78dbb8",
+        "02_fib_rec.rs": "654a86af1e288caa3f74a0955de72f217ca8e48f812d490c9659da9c589e6569",
+        "02_fib_rec.c": "479668bb211c0d1aada99e2e11023eaa10ed5e8f2235eecac613548f327c845b",
+        "02_fib_rec.py": "8156f737d7a80d8462acc8c2feaa7607d676a7528e1ef1a8665b9bcdb3bc541f",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "03_str_proc",
+      "stdout": "400\n209501533\n",
+      "exit": 0,
+      "work": "400 rounds of UTF-8 trim, replace, concatenate, substring search and byte checksum.",
+      "sha256": {
+        "03_str_proc.vk": "7d4882be5ae9b4c6cd6ae42442d1611adcedec64e2f90b664b7ce54f9835eebe",
+        "03_str_proc.rs": "d5737001159f238059db123b4602886f5ebbe4c858173b125de84be177ad5697",
+        "03_str_proc.c": "301269a52f00c601d316194c405983837fb2340d9451fefa6962be4adea0a8c4",
+        "03_str_proc.py": "189c585236326e72504fdf69faa2c01852a1d8be64b7a7dab7af79c20727e9dc",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "04_contract_elision",
+      "stdout": "91766\n",
+      "exit": 0,
+      "work": "50,000 table, mix and clamp steps with preconditions and postconditions.",
+      "sha256": {
+        "04_contract_elision.vk": "cd87deb126d47d1096a39f1eed5374416fdbbc8cad212cc7929a955c4cd00b64",
+        "04_contract_elision.rs": "a61a04b58e034287091c04f68a7926bf218ef351cdd2bd82a40c4353822d8961",
+        "04_contract_elision.c": "2f27ffef9931a4ded5e2e7def1c505e3d8a3c15450e76b1eac09432f85cb75a1",
+        "04_contract_elision.py": "770c9046b9b8a18354a65164a376cf95fc1e398700d196273256da56d1f34d68",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "05_cold_start",
+      "stdout": "42\n",
+      "exit": 0,
+      "work": "Start a fresh process, print 42 and exit.",
+      "sha256": {
+        "05_cold_start.vk": "fd3bb98aba366384e862365aac4ff03d12a12c8b8f28a0886efcdb0dfcb619a1",
+        "05_cold_start.rs": "909e0e89379fd6a85f67792c1fd41bb34c7581d3aef5aea6d022fed20fdee278",
+        "05_cold_start.c": "4d1eae1f55b95af49b73b4c46d10be2cbff5444137e75109f68aa1789d9d9cd2",
+        "05_cold_start.py": "0e3ba46aa0547c7f7d8d8fd030a2ff24e97005cd196072947551e45f2094b057",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "06_sieve_large",
+      "stdout": "78498\n202021707\n",
+      "exit": 0,
+      "work": "Sieve through 1,000,000 inclusive, then count primes and checksum them in ascending order.",
+      "sha256": {
+        "06_sieve_large.vk": "fbadfb8e93de0c1c996b587f7d30fdfd313820176e7a8743489a7fa111821cb8",
+        "06_sieve_large.rs": "01a47e34a4efa001ca19dc047e1e078ecddea571c2dbad1fe3b3fd912c0c578b",
+        "06_sieve_large.c": "28b7635f97f23e9c7fa209299c2c3d72d5fa0d59be60735e724b44fca0a20377",
+        "06_sieve_large.py": "7e92a500d7e52b9cf8bce4565507a0384275d6b4d4cbcf87ab4dadbd7df9dc3e",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "07_json_heavy",
+      "stdout": "940000\n921055277\n",
+      "exit": 0,
+      "work": "10,000 canonicalizations of a 94-byte JSON object, each followed by two independent parses for role and zeta. The first iteration verifies the exact canonical document and both field values before accumulating lengths. C++ uses JsonCpp, Python uses json, and C and Rust use fixture-specific parsers.",
+      "sha256": {
+        "07_json_heavy.vk": "66227e82e1a8a6804b431afb360ee0c0804000cb09705c0aadc3218f0a83c3ed",
+        "07_json_heavy.rs": "d6f7baf83e414c4351bf7b96c62353ede03f35ac5e018b726914acf9a71ebfd1",
+        "07_json_heavy.c": "02261ca14b474dca40fc8f5a8ba08f85b241ccc3a4b3b6213dfc36fe94daf81f",
+        "07_json_heavy.py": "8b68ab381c994d05f9569aad513acbae97e20b5c61728d8c5ffc68a81be22f50",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    },
+    {
+      "name": "08_conc_pipeline",
+      "stdout": "400\n834968868\n",
+      "exit": 0,
+      "work": "One producer, two workers and one consumer use four capacity-16 queues for 400 messages with 500 rounds each. Vyak returns the count and checksum over an extra capacity-2 channel. Scheduling differs across runtimes.",
+      "sha256": {
+        "08_conc_pipeline.vk": "2ac3544a75e9b58a80fa118b6ebc2a936e1a48f6a0be3abbea75591597444530",
+        "08_conc_pipeline.rs": "93b451a4521d9b7d5921dba57eae114a021f6dc94f8e37d9dee646d79b5e9e3e",
+        "08_conc_pipeline.c": "9f14f8e2b58d6355092710b6fca5c339040f7a83e4c13eaf7c2d060035fea46a",
+        "08_conc_pipeline.py": "ac7add80283ac8f7ea42aab64f6d16688f59a1a0e14dd306ab83147e8af97113",
+        "reference.cpp": "3cf2be847efa5099314ee975dada0361c86e9b8512861de8dd3c72695f440447"
+      }
+    }
+  ]
+}

@@ -4,9 +4,11 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import platform
 import shutil
+import statistics
 import subprocess
 import tempfile
 import time
@@ -35,14 +37,17 @@ def run_cmd(cmd: List[str], env: Dict[str, str] = None) -> subprocess.CompletedP
         stderr=subprocess.PIPE,
         text=True,
         env=env,
+        timeout=600,
         check=False,
     )
 
 
 def stats_ms(samples: List[float]) -> Dict[str, float]:
     s = sorted(samples)
-    med = s[len(s) // 2]
-    p95 = s[min(len(s) - 1, (len(s) * 95) // 100)]
+    if not s:
+        raise ValueError("at least one timing sample is required")
+    med = statistics.median(s)
+    p95 = s[math.ceil(len(s) * 0.95) - 1]
     return {"median_ms": round(med, 4), "p95_ms": round(p95, 4), "min_ms": round(s[0], 4)}
 
 
@@ -52,7 +57,7 @@ def measure_proc(cmd: List[str], warmup: int, iters: int) -> Tuple[str, Dict[str
     for i in range(warmup + iters):
         t0 = time.perf_counter()
         proc = subprocess.run(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60, check=False
         )
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         if proc.returncode != 0:
@@ -111,6 +116,8 @@ def main() -> int:
     parser.add_argument("--sustained-warmup", type=int, default=1)
     parser.add_argument("--out-json", default="")
     args = parser.parse_args()
+    if min(args.iters, args.sustained_iters) < 1 or min(args.warmup, args.sustained_warmup) < 0:
+        parser.error("iteration counts must be positive and warmup counts nonnegative")
 
     vk_bin = str(Path(args.vk_bin).resolve())
     bench_dir = Path(args.bench_dir).resolve()
@@ -161,6 +168,10 @@ def main() -> int:
             raise RuntimeError(f"vk bench O3 failed on {name}: {o3_res.stderr}\n{o3_res.stdout}")
         o3_data[name] = json.loads(o3_res.stdout)["benchmarks"][0]
 
+        for level, row in [(0, o0_data[name]), (3, o3_data[name])]:
+            if row.get("parity_ok") is not True or row.get("exit_code") != 0:
+                raise RuntimeError(f"vk bench O{level} failed parity or exit check on {name}")
+
     results: List[Dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="vyak_cross_bench_") as tmp_str:
         tmp = Path(tmp_str)
@@ -209,6 +220,10 @@ def main() -> int:
                     f"Output mismatch for {name}: vk0={out_vk0!r} vk3={out_vk3!r} rs={out_rs!r} c={out_c!r} py={out_py!r}"
                 )
 
+            for level, row in [(0, o0_data[name]), (3, o3_data[name])]:
+                if row["stdout_sha3_256"] != hashlib.sha3_256(out_vk3.encode("utf-8")).hexdigest():
+                    raise AssertionError(f"vk bench O{level} stdout disagrees with process runs on {name}")
+
             results.append(
                 {
                     "name": name,
@@ -239,7 +254,7 @@ def main() -> int:
     if cold is not None:
         for r in results:
             r["net_compute_ms"] = {
-                k: round(max(0.0, r[k]["median_ms"] - cold[k]["median_ms"]), 4)
+                k: round(r[k]["median_ms"] - cold[k]["median_ms"], 4)
                 for k in (
                     "proc_vyak_o0",
                     "proc_vyak_o3",

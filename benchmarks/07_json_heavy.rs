@@ -212,6 +212,12 @@ fn main() {
         emit_canon(&v, &mut canon);
         let role = lookup_field(&canon, "role");
         let z = lookup_field(&canon, "zeta");
+        if i == 0 {
+            let expected = r#"{"alpha":1,"meta":{"id":"vk-01","k":7},"nested":{"a":"alpha","b":2},"role":"karana","zeta":99}"#;
+            if canon != expected || role != "karana" || z != "99" {
+                std::process::exit(2);
+            }
+        }
         total_len += canon.len() as i64;
         acc = (acc * 131 + (role.len() as i64) + (z.len() as i64) + i) % 1000000007;
     }

@@ -1,0 +1,76 @@
+name: Paired native performance
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/**']
+    paths:
+      - 'benchmarks/**'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/native-performance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Linux x86-64 / seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [20270102, 712031]
+    env:
+      CC: clang
+      CXX: g++
+      LLVM_CLANG: clang
+      BASE: 1d92de66112cc154de1fb982af0fe0be8fe6a854
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Check out pinned RC1 control
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: control
+          ref: ${{ env.BASE }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Check source, dependencies and measurement logic
+        run: |
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C control rev-parse HEAD)" = "$BASE"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libjsoncpp-dev pkg-config time
+          python -m unittest discover -s candidate/benchmarks -v
+      - name: Build both releases in separate target directories
+        run: |
+          for checkout in candidate control; do
+            (cd "$checkout" && cargo build --release --locked -p vyak-cli -p vyak-runtime)
+            test -z "$(git -C "$checkout" status --porcelain)"
+          done
+      - name: Run 30 paired blocks per workload
+        working-directory: candidate
+        run: |
+          python benchmarks/compare.py --baseline ../control --seed ${{ matrix.seed }} --out-json ../samples.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Save raw blocks, toolchains and paired intervals
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-${{ github.sha }}-${{ matrix.seed }}
+          path: samples.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Cross-check VM, Wasm and native benchmark output
+        if: matrix.seed == 20270102
+        working-directory: candidate
+        run: |
+          export VYAK_RT_LIB="$PWD/target/release/libvyak_rt.a"
+          python benchmarks/run_benchmarks.py --iters 1 --warmup 0 --sustained-iters 1 --sustained-warmup 0 --out-json ../smoke.json > /dev/null
+          python -c 'import json; assert len(json.load(open("../smoke.json"))["benchmarks"]) == 8'

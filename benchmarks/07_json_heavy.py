@@ -8,9 +8,13 @@ def main() -> None:
     for i in range(10000):
         obj = json.loads(payload)
         canon = json.dumps(obj, sort_keys=True, separators=(",", ":"))
-        parsed = json.loads(canon)
-        role = str(parsed.get("role", ""))
-        z = str(parsed.get("zeta", "0"))
+        # Each Vyak json_lookup receives the canonical document independently.
+        role = str(json.loads(canon)["role"])
+        z = str(json.loads(canon)["zeta"])
+        if i == 0:
+            expected = '{"alpha":1,"meta":{"id":"vk-01","k":7},"nested":{"a":"alpha","b":2},"role":"karana","zeta":99}'
+            if canon != expected or role != "karana" or z != "99":
+                raise SystemExit(2)
         total_len += len(canon)
         acc = (acc * 131 + len(role) + len(z) + i) % 1000000007
     print(total_len)

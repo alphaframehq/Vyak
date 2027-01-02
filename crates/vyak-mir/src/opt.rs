@@ -27,6 +27,32 @@ pub enum OptLevel {
     O3,
 }
 
+impl MirProgram {
+    /// Native loop ticks return immediately until a concurrency scope is entered.
+    /// A spawned task can call any helper, including a pure one, so only omit ticks
+    /// for a whole program with no scopes and no foreign calls into the runtime.
+    pub fn needs_native_sched_ticks(&self, opt: OptLevel) -> bool {
+        fn has_scope(block: &MirBlock) -> bool {
+            block.nodes.iter().any(|node| match &node.stmt {
+                MirStmt::Scope { .. } => true,
+                MirStmt::Chakra { body, .. } => has_scope(body),
+                MirStmt::Yadi {
+                    then_blk, else_blk, ..
+                } => has_scope(then_blk) || else_blk.as_ref().is_some_and(has_scope),
+                MirStmt::Let { .. }
+                | MirStmt::Assign { .. }
+                | MirStmt::Phala { .. }
+                | MirStmt::Expr { .. }
+                | MirStmt::Assert { .. } => false,
+            })
+        }
+
+        opt == OptLevel::O0
+            || !self.extern_sutras.is_empty()
+            || self.sutras.iter().any(|s| has_scope(&s.body))
+    }
+}
+
 /// Runs deterministic MIR optimizations according to `opt`.
 pub fn optimize_mir(mir: &mut MirProgram, opt: OptLevel) -> Result<(), Diagnostic> {
     if opt == OptLevel::O0 {
