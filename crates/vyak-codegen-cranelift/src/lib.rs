@@ -157,7 +157,7 @@ struct RuntimeDecls {
     spawn: FuncId,
     join: FuncId,
     yield_task: FuncId,
-    sched_tick: FuncId,
+    sched_tick: Option<FuncId>,
     chan_new: FuncId,
     chan_send: FuncId,
     chan_recv: FuncId,
@@ -207,7 +207,10 @@ fn declare_rt(
         .map_err(|e| Diagnostic::error("E_CRANELIFT", format!("declare {name}: {e}"), None))
 }
 
-fn declare_all_runtime(module: &mut ObjectModule) -> Result<RuntimeDecls, Diagnostic> {
+fn declare_all_runtime(
+    module: &mut ObjectModule,
+    needs_sched_ticks: bool,
+) -> Result<RuntimeDecls, Diagnostic> {
     use types::{F64, I32, I64, I8};
     Ok(RuntimeDecls {
         alloc: declare_rt(module, "vyak_rt_alloc", &[I64, I64], Some(I64))?,
@@ -334,7 +337,11 @@ fn declare_all_runtime(module: &mut ObjectModule) -> Result<RuntimeDecls, Diagno
         spawn: declare_rt(module, "vyak_rt_spawn", &[I64, I64, I64], Some(I64))?,
         join: declare_rt(module, "vyak_rt_join", &[I64], Some(I64))?,
         yield_task: declare_rt(module, "vyak_rt_yield", &[], None)?,
-        sched_tick: declare_rt(module, "vyak_rt_sched_tick", &[], None)?,
+        sched_tick: if needs_sched_ticks {
+            Some(declare_rt(module, "vyak_rt_sched_tick", &[], None)?)
+        } else {
+            None
+        },
         chan_new: declare_rt(module, "vyak_rt_chan_new", &[I64], Some(I64))?,
         chan_send: declare_rt(module, "vyak_rt_chan_send", &[I64, I64], None)?,
         chan_recv: declare_rt(module, "vyak_rt_chan_recv", &[I64], Some(I64))?,
@@ -412,7 +419,7 @@ pub fn compile_mir_to_object_with_opt(
     )
     .map_err(|e| Diagnostic::error("E_CRANELIFT", e.to_string(), None))?;
     let mut module = ObjectModule::new(obj_builder);
-    let rt = declare_all_runtime(&mut module)?;
+    let rt = declare_all_runtime(&mut module, mir.needs_native_sched_ticks(opt))?;
 
     let mut extern_funcs: HashMap<usize, (FuncId, Vec<Ty>, Ty)> = HashMap::new();
     for ex in &mir.extern_sutras {
@@ -960,7 +967,9 @@ impl<'a, 'b> FnCodegen<'a, 'b> {
                 self.builder.ins().jump(header_cl, &[]);
                 self.builder.switch_to_block(header_cl);
 
-                self.call_rt(self.rt.sched_tick, &[]);
+                if let Some(tick) = self.rt.sched_tick {
+                    self.call_rt(tick, &[]);
+                }
                 let cond_i64 = self.emit_expr(cond)?;
                 let cond_bool = self.builder.ins().icmp_imm(IntCC::NotEqual, cond_i64, 0);
                 self.builder
@@ -2327,6 +2336,62 @@ pub fn compile_source_to_binary_with_opt(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scope_free_loops_drop_the_tick_import_only_when_optimized() {
+        let src = r#"
+            sutra main() -> i64 {
+                let i:karta: i64 = 0;
+                chakra i < 5 { i = i + 1; }
+                phala i;
+            }
+        "#;
+        let ast = vyak_parser::parse_source(vyak_span::FileId(0), src).unwrap();
+        let hir = vyak_hir::lower_program(&ast).unwrap();
+        for opt in [OptLevel::O0, OptLevel::O2, OptLevel::O3] {
+            let mir = vyak_mir::lower_hir_to_mir_with_opt(&hir, opt).unwrap();
+            let obj = compile_mir_to_object_with_opt(&mir, opt).unwrap();
+            let imports_tick = String::from_utf8_lossy(&obj).contains("vyak_rt_sched_tick");
+            assert_eq!(imports_tick, opt == OptLevel::O0, "{opt:?}");
+        }
+    }
+
+    #[test]
+    fn spawned_helper_yields_to_the_next_task_at_the_native_quantum() {
+        // The first worker crosses the 2048-tick quantum in a pure helper.
+        // Without those ticks it would print before the second worker.
+        let src = r#"
+            @pure sutra work() -> i64 {
+                let i:karta: i64 = 0;
+                chakra i < 4096 { i = i + 1; }
+                phala i;
+            }
+            sutra main() -> i64 {
+                scope {
+                    let first = spawn {
+                        let n: i64 = work();
+                        println(n:karana);
+                        phala n;
+                    };
+                    let second = spawn {
+                        println(7:karana);
+                        phala 7;
+                    };
+                    join(first:karma);
+                    join(second:karma);
+                }
+                phala 0;
+            }
+        "#;
+        let dir = std::env::temp_dir().join(format!("vyak_cl_ticks_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join(format!("worker{}", std::env::consts::EXE_SUFFIX));
+        compile_source_to_binary_with_opt("ticks.vk", src, &bin, OptLevel::O3).unwrap();
+        let out = Command::new(&bin).output().unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(out.status.success(), "{:?}", out.stderr);
+        assert_eq!(out.stdout, b"7\n4096\n");
+    }
 
     #[test]
     fn byte_arguments_are_zero_extended_at_c_boundaries() {

@@ -39,6 +39,7 @@ pub fn emit_llvm_ir_with_opt(mir: &MirProgram, target_triple: &str, opt: OptLeve
         mir,
         target_triple,
         opt,
+        needs_sched_ticks: mir.needs_native_sched_ticks(opt),
         globals: Vec::new(),
         str_pool: HashMap::new(),
         fn_names: HashMap::new(),
@@ -51,6 +52,7 @@ struct LlvmEmitter<'a> {
     mir: &'a MirProgram,
     target_triple: &'a str,
     opt: OptLevel,
+    needs_sched_ticks: bool,
     globals: Vec<String>,
     str_pool: HashMap<Vec<u8>, (String, usize)>,
     fn_names: HashMap<SutraId, String>,
@@ -583,7 +585,9 @@ impl<'a, 'b> FnLlvm<'a, 'b> {
                 let exit_l = self.lbl("loop_exit");
                 self.line(&format!("br label %{hdr_l}"));
                 self.emitter.body_out.push_str(&format!("{hdr_l}:\n"));
-                self.line("call void @vyak_rt_sched_tick()");
+                if self.emitter.needs_sched_ticks {
+                    self.line("call void @vyak_rt_sched_tick()");
+                }
                 let c = self.emit_expr(cond);
                 let b = self.reg();
                 self.line(&format!("{b} = icmp ne i64 {c}, 0"));
@@ -1991,7 +1995,53 @@ impl<'a, 'b> FnLlvm<'a, 'b> {
 
 #[cfg(test)]
 mod tests {
-    use crate::compile_source_to_llvm_ir;
+    use crate::{compile_source_to_llvm_ir, compile_source_to_llvm_ir_with_opt};
+    use vyak_mir::OptLevel;
+
+    #[test]
+    fn native_ticks_depend_on_the_whole_program() {
+        let serial = r#"
+            sutra main() -> i64 {
+                let i:karta: i64 = 0;
+                chakra i < 5 { i = i + 1; }
+                phala i;
+            }
+        "#;
+        let foreign = format!(r#"extern "C" sutra labs(x:karma: i64) -> i64; {serial}"#);
+        let nested = r#"
+            @pure sutra worker() -> i64 {
+                let i:karta: i64 = 0;
+                chakra i < 5 { i = i + 1; }
+                phala i;
+            }
+            sutra main() -> i64 {
+                let n:karta: i64 = 0;
+                chakra n < 2 {
+                    yadi n == 0 {
+                        println(n:karana);
+                    } anyatha {
+                        scope {
+                            let t = spawn { phala worker(); };
+                            join(t:karma);
+                        }
+                    }
+                    n = n + 1;
+                }
+                phala 0;
+            }
+        "#;
+        let ticks = |src: &str, opt| {
+            let target = "x86_64-unknown-linux-gnu";
+            let ir = compile_source_to_llvm_ir_with_opt("ticks.vk", src, target, opt).unwrap();
+            ir.matches("call void @vyak_rt_sched_tick()").count()
+        };
+        assert_eq!(ticks(serial, OptLevel::O0), 1);
+        for opt in [OptLevel::O2, OptLevel::O3] {
+            assert_eq!(ticks(serial, opt), 0);
+            assert_eq!(ticks(&foreign, opt), 1);
+            assert_eq!(ticks(nested, opt), 2);
+        }
+    }
 
     #[test]
     fn match_arm_slots_dominate_both_branches_at_o0() {
