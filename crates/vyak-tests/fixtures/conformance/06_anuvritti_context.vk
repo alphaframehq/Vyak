@@ -1,0 +1,8 @@
+sutra add_bias(@anuvritti bias:karana: i64, x:karma: i64) -> i64 {
+    phala x + bias;
+}
+
+sutra main() -> unit {
+    let @anuvritti bias: i64 = 100;
+    println(add_bias(23):karana);
+}

@@ -1,0 +1,28 @@
+sutra main() -> i64 {
+    let v: Vec<i64> = vec_new();
+    vec_push(v:karta, 10);
+    vec_push(v:karta, 20);
+    vec_push(v:karta, 30);
+    let p1: i64 = vec_pop(v:karta);
+    let p2: i64 = vec_pop(v:karta);
+    let len_after_pops: i64 = vec_len(v:karana);
+    vec_clear(v:karta);
+    let len_after_clear: i64 = vec_len(v:karana);
+    vec_push(v:karta, 42);
+    let top: i64 = vec_get(v:karana, 0);
+
+    let pk: str = pqc_sign_pk("v08-fors-id":karana);
+    let sk: str = pqc_sign_sk("v08-fors-id":karana);
+    let sig: str = pqc_sign(sk:karana, "v08-fors-msg":karana);
+    let ok: bool = pqc_sign_verify(pk:karana, "v08-fors-msg":karana, sig:karana);
+    let bad: bool = pqc_sign_verify(pk:karana, "tampered-msg":karana, sig:karana);
+
+    println(p1:karana);
+    println(p2:karana);
+    println(len_after_pops:karana);
+    println(len_after_clear:karana);
+    println(top:karana);
+    println(ok:karana);
+    println(bad:karana);
+    phala 0;
+}

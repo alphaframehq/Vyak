@@ -1,0 +1,13 @@
+--- a/crates/vyak-codegen-cranelift/src/lib.rs
++++ b/crates/vyak-codegen-cranelift/src/lib.rs
+@@ -997,9 +997,7 @@
+ 
+         match &lhs.ty {
+             Ty::I64 => match op {
+-                BinaryOp::Add => Ok(self
+-                    .call_rt(self.rt.checked_add_i64, &[lv, rv])
+-                    .expect("ret")),
++                BinaryOp::Add => Ok(self.builder.ins().iadd(lv, rv)),
+                 BinaryOp::Sub => Ok(self
+                     .call_rt(self.rt.checked_sub_i64, &[lv, rv])
+                     .expect("ret")),

@@ -1,0 +1,105 @@
+import "std/collections";
+import "std/json";
+import "std/log";
+import "std/http";
+import "std/crypto";
+
+type HttpOkCode = i64 where self >= 200;
+
+@pure
+@requires(raw >= 0)
+@ensures(result >= raw)
+sutra compute_weight(raw:karma: i64) -> i64 {
+    phala raw * 2;
+}
+
+@pure
+sutra build_sorted_payload(tenant:karana: str, note:karana: str) -> Result<str, str> {
+    let m: Map<str, str> = map_new::<str, str>();
+    map_insert(m:karta, "zeta":karana, "last":karma);
+    map_insert(m:karta, "tenant":karana, tenant:karma);
+    map_insert(m:karta, "note":karana, note:karma);
+    map_insert(m:karta, "alpha":karana, "first":karma);
+    let raw_json: str = json_from_map(m:karana);
+    phala json_canonical(raw_json:karana);
+}
+
+@cap(net, io)
+sutra fetch_and_verify_json(url:karana: str) -> Result<str, str> {
+    let resp_res: Result<HttpResponse, str> = http_get(url:karana, "":karana);
+    yadi !result_is_ok(resp_res:karana) {
+        phala Result::<str, str>::Err("http request failed");
+    }
+    let ok_resp: HttpResponse = result_unwrap_or(
+        resp_res:karana,
+        HttpResponse { status: 500, body: "{}" }:karma,
+    );
+    let status_ok: HttpOkCode = ok_resp.status;
+    yadi status_ok < 200 {
+        phala Result::<str, str>::Err("unexpected status");
+    }
+    phala json_canonical(ok_resp.body:karana);
+}
+
+@cap(io)
+sutra main() -> i64 {
+    let weight: i64 = compute_weight(21:karma);
+    let tags: Set<str> = set_new::<str>();
+    let _t1: bool = set_insert(tags:karta, "z-edge":karma);
+    let _t2: bool = set_insert(tags:karta, "a-core":karma);
+    let _t3: bool = set_insert(tags:karta, "a-core":karma);
+    let tag_list: Vec<str> = set_values(tags:karana);
+    let first_tag: str = vec_get(tag_list:karana, 0:karma);
+    let second_tag: str = vec_get(tag_list:karana, 1:karma);
+
+    let ch_canon: Chan<str> = chan<str>(1);
+    let ch_err: Chan<str> = chan<str>(1);
+    let c1: i64 = 0;
+    let c2: i64 = 0;
+    scope {
+        let h1: Task<i64> = spawn {
+            let p_res: Result<str, str> = build_sorted_payload("vyak-node-1":karana, "नमस्ते 🔐":karana);
+            let canon: str = result_unwrap_or(p_res:karana, "{}":karma);
+            send(ch_canon:karana, canon:karma);
+            phala 1;
+        };
+        let h2: Task<i64> = spawn {
+            let bad_res: Result<str, str> = json_parse("{malformed":karana);
+            yadi result_is_ok(bad_res:karana) {
+                send(ch_err:karana, "unexpected":karma);
+            } anyatha {
+                send(ch_err:karana, "err-handled":karma);
+            }
+            phala 2;
+        };
+        c1 = join(h1:karma);
+        c2 = join(h2:karma);
+    }
+
+    let canon_json: str = recv(ch_canon:karana);
+    let bad_flag: str = recv(ch_err:karana);
+
+    let note_res: Result<str, str> = json_lookup(canon_json:karana, "note":karana);
+    let note_val: str = result_unwrap_or(note_res:karana, "missing":karma);
+    let digest512: str = crypto_sha3_512(canon_json:karana);
+
+    let @secret hybrid_sk: @secret str = crypto_hybrid_sk("det-api-seed-v1":karana);
+    let hybrid_pk: str = crypto_hybrid_pk("det-api-seed-v1":karana);
+    let hybrid_sig: str = crypto_hybrid_sign(hybrid_sk:karana, canon_json:karana);
+    yadi !crypto_hybrid_verify(hybrid_pk:karana, canon_json:karana, hybrid_sig:karana) {
+        phala 2;
+    }
+
+    let audit: Map<str, str> = map_new::<str, str>();
+    map_insert(audit:karta, "status":karana, "200":karma);
+    map_insert(audit:karta, "first_tag":karana, first_tag:karma);
+    map_insert(audit:karta, "second_tag":karana, second_tag:karma);
+    map_insert(audit:karta, "note":karana, note_val:karma);
+    map_insert(audit:karta, "bad_json":karana, bad_flag:karma);
+    map_insert(audit:karta, "digest_prefix":karana, str_slice(digest512:karana, 0:karma, 16:karma):karma);
+    map_insert(audit:karta, "weight":karana, i64_to_str(weight:karma):karma);
+    map_insert(audit:karta, "tasks":karana, i64_to_str((c1 + c2):karma):karma);
+    log_event("info":karana, "service_ready":karana, audit:karana);
+    println(canon_json:karana);
+    phala 0;
+}

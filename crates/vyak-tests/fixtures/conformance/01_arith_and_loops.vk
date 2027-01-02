@@ -1,0 +1,9 @@
+sutra main() -> unit {
+    let i: i64 = 1;
+    let total: i64 = 0;
+    chakra i <= 5 {
+        total = total + i * 2;
+        i = i + 1;
+    }
+    println(total:karana);
+}

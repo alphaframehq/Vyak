@@ -1,0 +1,14 @@
+{
+  "mismatch_count": 0,
+  "fixtures": [
+    {"name": "01_arith_and_loops.vk", "exit_code": 0, "native_sha256": "14af522b97107bce4c208d099eff13e79742f8b826d1748a3a25120436fce2bc", "matched": true},
+    {"name": "02_ryu_floats.vk", "exit_code": 0, "native_sha256": "9f616a9c5f916a23987463418136f417d1cfc13496510a927088d51c28c8971c", "matched": true},
+    {"name": "03_checked_overflow_panic.vk", "exit_code": 101, "native_sha256": "bc23ae3ed65a69d9e8b9c950cc22de2cb587b4a04f3fde81814614b6c385577f", "matched": true},
+    {"name": "04_gana_and_closures.vk", "exit_code": 0, "native_sha256": "804dfb4f6b91e8c992d917f4ceb75ad6c78f157c3be325610939da344d21badf", "matched": true},
+    {"name": "05_paribhasha_dispatch.vk", "exit_code": 0, "native_sha256": "976855969f83b307ab211c0a2f599eecccc8fa49c094de23fdaf80c87be50453", "matched": true},
+    {"name": "06_anuvritti_context.vk", "exit_code": 0, "native_sha256": "f46a6120e7c12fcaef3841e4c8399b60a56baa78e6af78e7c0a7598943270604", "matched": true},
+    {"name": "07_devanagari_utf8.vk", "exit_code": 0, "native_sha256": "b85caa4b58a508bb7fb65443a263fc53584739da1f73a457f8ac4eebd742a5e0", "matched": true},
+    {"name": "08_deterministic_panic_order.vk", "exit_code": 101, "native_sha256": "bb2ef3406957dfaf79385fc106e1189dacc248fcd695aca477594feaa793c6d9", "matched": true},
+    {"name": "09_vec_and_nll_apadana.vk", "exit_code": 0, "native_sha256": "a6272a6961b1016260aae76006927a875ba4180e3e12dab0780e544b0b831209", "matched": true}
+  ]
+}

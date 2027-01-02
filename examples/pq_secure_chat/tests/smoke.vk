@@ -1,0 +1,3 @@
+// expect-exit: 0
+// expect-stdout: hello quantum-safe vyak
+import "../src/main.vk";

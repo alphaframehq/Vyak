@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "root_sha3_256": "659fe7ca65f61050de9bcca20eed715d12f4241e842472bb9962fb34810ac076",
+  "entry": "src/main.vk",
+  "files": [
+    {"path": "src/main.vk", "sha3_256": "c3c8d221d1b384239eab86668bb05cb223957a7613e51d3d1cb8e694978bc68e"},
+    {"path": "std/option.vk", "sha3_256": "bc41d038e7678ebb659c9b1faaf50cd5a16fcd0cf933a2ab768946218ade95f7"},
+    {"path": "std/pqc.vk", "sha3_256": "696f5f6b35dbd0fbb573169640f1ab3aea0a9761816b6ff87c20307748383574"},
+    {"path": "std/prelude.vk", "sha3_256": "573c8233c2f3a9c5fa1b104c3ce3df035cc8924f6c6675587f44b219b49a9af4"},
+    {"path": "std/result.vk", "sha3_256": "2223b738e459c93c8173958d858030a13b208b15948b79ac80af940c93a8235b"},
+    {"path": "vyak.toml", "sha3_256": "e28d886bc51dec5ac2ea7b4d9c321cd231b1d98d8c4a952d7ad0b2f5bd062f0b"}
+  ],
+  "attestation": null
+}

@@ -1,0 +1,44 @@
+[package]
+name = "vyak-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Conformance, borrow-fail, 2/3-way differential, E2E, and benchmark tests for Vyak"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+differential = []
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-lexer = { path = "../vyak-lexer" }
+vyak-parser = { path = "../vyak-parser" }
+vyak-hir = { path = "../vyak-hir" }
+vyak-mir = { path = "../vyak-mir" }
+vyak-vm = { path = "../vyak-vm" }
+vyak-runtime = { path = "../vyak-runtime" }
+vyak-codegen-cranelift = { path = "../vyak-codegen-cranelift" }
+vyak-codegen-llvm = { path = "../vyak-codegen-llvm" }
+vyak-cli = { path = "../vyak-cli" }
+vyak-lsp = { path = "../vyak-lsp" }
+sha2 = { workspace = true }
+
+[[test]]
+name = "conformance"
+path = "tests/conformance.rs"
+
+[[test]]
+name = "borrow_fail"
+path = "tests/borrow_fail.rs"
+
+[[test]]
+name = "diff_backends"
+path = "tests/diff_backends.rs"
+required-features = ["differential"]
+
+[[test]]
+name = "e2e_toolchain"
+path = "tests/e2e_toolchain.rs"

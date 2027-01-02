@@ -1,0 +1,16 @@
+[package]
+name = "vyak-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic arena runtime library (libvyak_rt.a) and C ABI for Vyak native binaries"
+
+[lints]
+workspace = true
+
+[lib]
+name = "vyak_rt"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }

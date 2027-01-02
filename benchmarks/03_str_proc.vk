@@ -1,0 +1,25 @@
+sutra main() -> i64 {
+    let raw: str = "  vyak-panini::αβγ::utf8  ";
+    let hits:karta: i64 = 0;
+    let acc:karta: i64 = 0;
+    let i:karta: i64 = 0;
+    chakra i < 400 {
+        let trimmed: str = str_trim(raw:karana);
+        let replaced: str = str_replace(trimmed:karana, "utf8":karana, "wasm32":karana);
+        let joined: str = str_concat(replaced:karana, "::step":karana);
+        yadi str_contains(joined:karana, "wasm32":karana) {
+            hits = hits + 1;
+        }
+        let b: bytes = bytes_from_str(joined:karana);
+        let n: i64 = bytes_len(b:karana);
+        let j:karta: i64 = 0;
+        chakra j < n {
+            acc = (acc * 31 + bytes_get(b:karana, j)) % 1000000007;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    println(hits:karana);
+    println(acc:karana);
+    phala 0;
+}

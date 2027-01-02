@@ -1,0 +1,9 @@
+// Challenge Target 2 Fixture: Signed & Sealed Release Binary (Ed25519 + SLH-DSA-SHAKE-128f)
+import "std/pqc";
+
+@cap(io)
+sutra main() -> i64 {
+    let digest: str = pqc_sha3_256("vyak-v1.0.0-rc1-release-manifest":karana);
+    println(str_slice(digest:karana, 0:karma, 32:karma):karana);
+    phala 0;
+}

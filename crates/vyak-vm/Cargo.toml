@@ -1,0 +1,16 @@
+[package]
+name = "vyak-vm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Vyak register bytecode compiler, sequential/parallel Karaka DAG VM, and REPL"
+
+[lints]
+workspace = true
+
+[dependencies]
+vyak-span = { path = "../vyak-span" }
+vyak-lexer = { path = "../vyak-lexer" }
+vyak-parser = { path = "../vyak-parser" }
+vyak-hir = { path = "../vyak-hir" }
+vyak-mir = { path = "../vyak-mir" }

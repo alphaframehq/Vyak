@@ -1,0 +1,23 @@
+const USE_OPT: bool = true;
+
+pratyahara Shape { Circle, Rect }
+
+sutra score(s:karana: _) -> i64 {
+    phala 1;
+}
+
+sutra score(s:karana: Shape) -> i64 {
+    phala 10;
+}
+
+@priority(5)
+pratishedha(USE_OPT)
+apavada
+sutra score(s:karana: Shape) -> i64 {
+    phala 42;
+}
+
+sutra main() -> unit {
+    let c = Shape::Circle;
+    println(score(c:karana):karana);
+}

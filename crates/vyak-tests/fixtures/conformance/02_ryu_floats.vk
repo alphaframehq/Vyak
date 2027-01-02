@@ -1,0 +1,11 @@
+sutra main() -> unit {
+    let neg_zero: f64 = -0.0;
+    let nan_v: f64 = 0.0 / 0.0;
+    let inf_v: f64 = 1.0 / 0.0;
+    let ninf_v: f64 = -1.0 / 0.0;
+    println(neg_zero:karana);
+    println(nan_v:karana);
+    println(inf_v:karana);
+    println(ninf_v:karana);
+    println(2.5:karana);
+}

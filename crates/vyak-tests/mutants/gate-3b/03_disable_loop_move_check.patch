@@ -1,0 +1,11 @@
+--- a/crates/vyak-mir/src/borrow.rs
++++ b/crates/vyak-mir/src/borrow.rs
+@@ -318,7 +318,7 @@
+                 // [KR-08|P3b] Moving a move-only outer binding inside `chakra` without re-initializing fails
+                 for name in outer_owned {
+                     if let Some((end_st, _)) = loop_state.vars.get(&name) {
+-                        if *end_st != OwnState::Owned {
++                        if false && *end_st != OwnState::Owned {
+                             return Err(Diagnostic::error(
+                                 "E_KR08_MOVE_IN_LOOP",
+                                 format!(

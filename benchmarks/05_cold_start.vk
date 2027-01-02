@@ -1,0 +1,4 @@
+sutra main() -> i64 {
+    println(42:karana);
+    phala 0;
+}

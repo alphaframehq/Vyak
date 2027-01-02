@@ -1,0 +1,19 @@
+sutra main() -> i64 {
+    let key: str = pqc_kdf("v06-root-secret":karana, "aead-ad-session":karana);
+    let sealed: str = pqc_aead_seal_ad(key:karana, "n-1":karana, "hdr=v1":karana, "header=1|aad-ok":karana);
+    let ok_good: bool = pqc_aead_verify_ad(key:karana, "n-1":karana, "hdr=v1":karana, sealed:karana);
+    let ok_bad_ad: bool = pqc_aead_verify_ad(key:karana, "n-1":karana, "hdr=evil":karana, sealed:karana);
+    let opened: str = pqc_aead_open_ad(key:karana, "n-1":karana, "hdr=v1":karana, sealed:karana);
+
+    let raw: bytes = bytes_from_str("Vyak-PQ":karana);
+    let hex_s: str = bytes_to_hex(raw:karana);
+    let round_b: bytes = bytes_from_hex(hex_s:karana);
+    let round_s: str = bytes_to_str(round_b:karana);
+
+    println(ok_good:karana);
+    println(ok_bad_ad:karana);
+    println(hex_s:karana);
+    println(round_s:karana);
+    println(opened:karana);
+    phala 0;
+}

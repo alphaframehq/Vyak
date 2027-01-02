@@ -1,0 +1,9 @@
+extern "C" sutra labs(x:karma: i64) -> i64;
+extern "C" sutra floor(x:karma: f64) -> f64;
+
+sutra main() -> unit {
+    let a: i64 = labs(-42);
+    let b: f64 = floor(3.75);
+    println(a:karana);
+    println(b:karana);
+}

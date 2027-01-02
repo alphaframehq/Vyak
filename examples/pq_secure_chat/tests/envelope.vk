@@ -1,0 +1,18 @@
+// expect-exit: 0
+// expect-stdout: pq-envelope-ok
+import "std/pqc";
+
+sutra main() -> i64 {
+    let spk: str = pqc_sign_pk("chat-test-sign":karana);
+    let ssk: str = pqc_sign_sk("chat-test-sign":karana);
+    let key: str = pqc_kdf("chat-test-kem":karana, "envelope":karana);
+    let hdr: str = json_set("{\"v\":1}":karana, "sender":karana, json_quote("bob":karana):karana);
+    let env: PqEnvelope = pq_seal_envelope(key:karana, "n1":karana, hdr:karma, "pq-envelope-ok":karana, ssk:karana);
+    let opened: Result<str, str> = pq_open_envelope(key:karana, "n1":karana, spk:karana, env:karana);
+    let msg: str = result_unwrap_or(opened:karana, "bad":karma);
+    yadi str_starts_with(msg:karana, "pq-":karana) {
+        println(msg:karana);
+        phala 0;
+    }
+    phala 1;
+}

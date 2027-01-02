@@ -1,0 +1,30 @@
+import "std/pqc";
+
+sutra main() -> i64 {
+    let spk: str = pqc_sign_pk("env-id":karana);
+    let ssk: str = pqc_sign_sk("env-id":karana);
+    let ek: str = pqc_kdf("env-secret":karana, "envelope-v1":karana);
+
+    let env: PqEnvelope = pq_seal_envelope(
+        ek:karana,
+        "nonce-7":karana,
+        "hdr=v7|sender=alice":karma,
+        "envelope-secret":karana,
+        ssk:karana
+    );
+    let res_ok: Result<str, str> = pq_open_envelope(ek:karana, "nonce-7":karana, spk:karana, env:karana);
+    let res_bad: Result<str, str> = pq_open_envelope("wrong-key":karana, "nonce-7":karana, spk:karana, env:karana);
+
+    let doc1: str = json_set("{\"ver\":1}":karana, "algo":karana, json_quote("ML-KEM-512":karana):karana);
+    let doc2: str = json_set(doc1:karana, "ver":karana, "7":karana);
+    let tag: str = str_replace("vyak-v0.6":karana, "0.6":karana, "0.7":karana);
+
+    println(result_is_ok(res_ok:karana):karana);
+    println(result_is_ok(res_bad:karana):karana);
+    println(result_unwrap_or(res_ok:karana, "fail":karma):karana);
+    println(doc2:karana);
+    println(str_starts_with(tag:karana, "vyak-":karana):karana);
+    println(str_ends_with(tag:karana, "0.7":karana):karana);
+    println(tag:karana);
+    phala 0;
+}
