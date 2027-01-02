@@ -558,6 +558,7 @@ pub fn compile_mir_to_object_with_opt(
             }
 
             let mut cg = FnCodegen {
+                opt,
                 module: &mut module,
                 rt: &rt,
                 sutra_funcs: &sutra_funcs,
@@ -672,6 +673,7 @@ pub fn compile_mir_to_object_with_opt(
 }
 
 struct FnCodegen<'a, 'b> {
+    opt: OptLevel,
     module: &'a mut ObjectModule,
     rt: &'a RuntimeDecls,
     sutra_funcs: &'a HashMap<SutraId, FuncId>,
@@ -1971,6 +1973,44 @@ impl<'a, 'b> FnCodegen<'a, 'b> {
         }
     }
 
+    // The operands have already been evaluated left to right. Keep the existing
+    // runtime call on overflow so the first error and panic exit remain identical.
+    fn checked_i64(
+        &mut self,
+        op: BinaryOp,
+        a: cranelift_codegen::ir::Value,
+        b: cranelift_codegen::ir::Value,
+    ) -> cranelift_codegen::ir::Value {
+        let helper = match op {
+            BinaryOp::Add => self.rt.checked_add_i64,
+            BinaryOp::Sub => self.rt.checked_sub_i64,
+            BinaryOp::Mul => self.rt.checked_mul_i64,
+            _ => unreachable!(),
+        };
+        if self.opt == OptLevel::O0 {
+            return self.call_rt(helper, &[a, b]).expect("ret");
+        }
+
+        let (value, overflow) = match op {
+            BinaryOp::Add => self.builder.ins().sadd_overflow(a, b),
+            BinaryOp::Sub => self.builder.ins().ssub_overflow(a, b),
+            BinaryOp::Mul => self.builder.ins().smul_overflow(a, b),
+            _ => unreachable!(),
+        };
+        let slow = self.builder.create_block();
+        let done = self.builder.create_block();
+        self.builder.set_cold_block(slow);
+        self.builder.append_block_param(done, types::I64);
+        self.builder.ins().brif(overflow, slow, &[], done, &[value]);
+        self.builder.switch_to_block(slow);
+        self.builder.seal_block(slow);
+        let checked = self.call_rt(helper, &[a, b]).expect("ret");
+        self.builder.ins().jump(done, &[checked]);
+        self.builder.switch_to_block(done);
+        self.builder.seal_block(done);
+        self.builder.block_params(done)[0]
+    }
+
     fn emit_binary(
         &mut self,
         op: BinaryOp,
@@ -2007,17 +2047,14 @@ impl<'a, 'b> FnCodegen<'a, 'b> {
         let lv = self.emit_expr(lhs)?;
         let rv = self.emit_expr(rhs)?;
 
+        // Positive literals exclude both division by zero and MIN / -1.
+        let positive = matches!(rhs.kind, MirExprKind::Int(d) if d > 0);
+        let direct_div = positive && self.opt != OptLevel::O0;
         match &lhs.ty {
             Ty::I64 => match op {
-                BinaryOp::Add => Ok(self
-                    .call_rt(self.rt.checked_add_i64, &[lv, rv])
-                    .expect("ret")),
-                BinaryOp::Sub => Ok(self
-                    .call_rt(self.rt.checked_sub_i64, &[lv, rv])
-                    .expect("ret")),
-                BinaryOp::Mul => Ok(self
-                    .call_rt(self.rt.checked_mul_i64, &[lv, rv])
-                    .expect("ret")),
+                BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => Ok(self.checked_i64(op, lv, rv)),
+                BinaryOp::Div if direct_div => Ok(self.builder.ins().sdiv(lv, rv)),
+                BinaryOp::Rem if direct_div => Ok(self.builder.ins().srem(lv, rv)),
                 BinaryOp::Div => Ok(self
                     .call_rt(self.rt.checked_div_i64, &[lv, rv])
                     .expect("ret")),
@@ -2336,6 +2373,52 @@ pub fn compile_source_to_binary_with_opt(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn optimized_i64_operations_keep_values_and_first_panic() {
+        // [RT-03|P4] [DG-04|P3a] Keep operands dynamic inside the callee.
+        let cases = [
+            ("hi + 1", "integer overflow in i64 add"),
+            ("lo - 1", "integer overflow in i64 sub"),
+            ("lo * -1", "integer overflow in i64 mul"),
+            ("hi * 2", "integer overflow in i64 mul"),
+            ("lo / -1", "integer overflow in i64 div"),
+            ("lo % -1", "integer overflow in i64 rem"),
+            ("(hi + 1) + (hi / 0)", "integer overflow in i64 add"),
+            ("(hi % 0) + (hi + 1)", "division by zero"),
+        ];
+        let dir = std::env::temp_dir().join(format!("vyak_cl_math_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join(format!("checked{}", std::env::consts::EXE_SUFFIX));
+        for (expr, cause) in cases {
+            let src = format!(
+                "sutra run(hi:karma: i64, lo:karma: i64) -> i64 {{
+                    println(((hi - 1) + 1):karana);
+                    println((lo * 1):karana);
+                    println((lo / 3):karana);
+                    println((lo % 3):karana);
+                    phala {expr};
+                }}
+                sutra main() -> i64 {{
+                    let max: i64 = 9223372036854775807;
+                    phala run(max:karma, (-max - 1):karma);
+                }}"
+            );
+            for opt in [OptLevel::O0, OptLevel::O2, OptLevel::O3] {
+                compile_source_to_binary_with_opt("arith.vk", &src, &bin, opt).unwrap();
+                let out = Command::new(&bin).output().unwrap();
+                assert_eq!(out.status.code(), Some(101), "{expr} at {opt:?}");
+                assert_eq!(
+                    out.stdout,
+                    b"9223372036854775807\n-9223372036854775808\n-3074457345618258602\n-2\n",
+                    "{expr} at {opt:?}"
+                );
+                let error = String::from_utf8(out.stderr).unwrap();
+                assert_eq!(error.trim(), format!("panic: {cause}"), "{expr} at {opt:?}");
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn scope_free_loops_drop_the_tick_import_only_when_optimized() {
