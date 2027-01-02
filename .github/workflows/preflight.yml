@@ -1,52 +1,85 @@
-name: RC1 workload preflight
+name: RC1 contract and arithmetic recheck
 on:
   push:
     branches: [ci/rc1-workload-preflight]
 permissions:
   contents: read
 jobs:
-  preflight:
+  arithmetic:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       CC: clang
+      CXX: g++
       LLVM_CLANG: clang
     steps:
+      - name: Record assigned CPU
+        run: lscpu | grep 'Model name'
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: 858059ce0f586fd7a2398aa694146d325dc8387e
           persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
           ref: 1d92de66112cc154de1fb982af0fe0be8fe6a854
-      - name: Build release CLI and runtime
+          persist-credentials: false
+          path: base
+      - name: Build both revisions
         run: |
-          test "$(git rev-parse HEAD)" = "1d92de66112cc154de1fb982af0fe0be8fe6a854"
-          rustup toolchain install 1.88.0 --profile minimal
-          cargo build --release --locked -p vyak-cli -p vyak-runtime
-      - name: Check each standalone release workload and count scheduler calls
+          test "$(git -C candidate rev-parse HEAD)" = "858059ce0f586fd7a2398aa694146d325dc8387e"
+          test "$(git -C base rev-parse HEAD)" = "1d92de66112cc154de1fb982af0fe0be8fe6a854"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          for root in candidate base; do
+            (cd "$root" && cargo build --locked --release -p vyak-runtime -p vyak-cli)
+          done
+      - name: Check signed arithmetic against independent integers
+        working-directory: candidate
         shell: python
         run: |
-          import os, subprocess, time, statistics, pathlib, tempfile
-          expected = {"01_sieve":"2262\n987938061\n","02_fib_rec":"121393\n","03_str_proc":"400\n209501533\n","04_contract_elision":"91766\n","05_cold_start":"42\n","06_sieve_large":"78498\n202021707\n","07_json_heavy":"940000\n921055277\n","08_conc_pipeline":"400\n834968868\n"}
-          os.environ['VYAK_RT_LIB'] = os.path.abspath('target/release/libvyak_rt.a')
-          errors = []
+          import os, random, subprocess, tempfile
+          from pathlib import Path
+          rng=random.Random(39208)
+          values=[-(2**62),-1,0,1,2**62-1]+[rng.randrange(-2**62,2**62) for _ in range(95)]
+          checks=[]
+          for x in values:
+              q=(abs(x)//97)*(-1 if x<0 else 1)
+              checks.extend([x+1,x-1,x*2,q,x-q*97])
+          program="""sutra show(x:karma: i64) -> i64 {
+            println((x + 1):karana);
+            println((x - 1):karana);
+            println((x * 2):karana);
+            println((x / 97):karana);
+            println((x % 97):karana);
+            phala 0;
+          }
+          sutra main() -> i64 {
+          """+"".join("show(("+str(x)+"):karma);\n" for x in values)+"phala 0; }"
+          os.environ["VYAK_RT_LIB"]=os.path.abspath("target/release/libvyak_rt.a")
           with tempfile.TemporaryDirectory() as tmp:
-              for name, out in expected.items():
-                  for engine in ['cranelift', 'llvm', 'rust']:
-                      exe = tmp + '/prog'
-                      build = (['rustc','-O','benchmarks/'+name+'.rs'] if engine == 'rust' else
-                               ['target/release/vk','build','benchmarks/'+name+'.vk','--backend',engine,'--opt-level','3'])
-                      try:
-                          subprocess.run(build+['-o',exe],check=True,timeout=60)
-                          calls = sum('call' in line and '<vyak_rt_sched_tick>' in line for line in subprocess.check_output(['objdump','-d',exe],text=True).splitlines())
-                          samples = []
-                          for i in range(6):
-                              t=time.perf_counter_ns()
-                              p=subprocess.run([exe],capture_output=True,timeout=20)
-                              samples.append((time.perf_counter_ns()-t)/1e6)
-                              if p.returncode or p.stdout != out.encode() or p.stderr:
-                                  raise ValueError((p.returncode,p.stdout[:150],p.stderr[:150]))
-                          print('PROBE',name,engine,'tick_sites',calls,'ms',round(statistics.median(samples[1:]),3),flush=True)
-                      except Exception as e:
-                          errors.append((name,engine,str(e)))
-                          print('FAIL',errors[-1],flush=True)
-          if errors:
-              raise SystemExit(1)
+              src=Path(tmp)/"arithmetic.vk"
+              src.write_text(program)
+              for opt in ["0","2","3"]:
+                  exe=Path(tmp)/("check"+opt)
+                  subprocess.run(["target/release/vk","build",src,"--backend","cranelift","--opt-level",opt,"-o",exe],check=True,timeout=45)
+                  result=subprocess.run([exe],check=True,timeout=10,capture_output=True)
+                  if result.stderr or result.stdout!="".join(str(v)+"\n" for v in checks).encode():
+                      raise RuntimeError("incorrect result at O"+opt)
+                  print("ARITHMETIC PASS",opt,len(checks))
+      - name: Repeat 100 blocks on contract and recursive workloads
+        working-directory: candidate
+        shell: python
+        run: |
+          import sys, json
+          from pathlib import Path
+          from argparse import Namespace
+          sys.path.insert(0,'benchmarks')
+          import compare
+          builds={'':compare.compiler(Path.cwd()), 'base_':compare.compiler(Path('../base').resolve())}
+          print("HOST",compare.host_info(),flush=True)
+          for ix in (3,1):
+              case=compare.workloads(compare.HERE)[ix]
+              row=compare.benchmark(case, builds, Namespace(blocks=100,warmup=5), 12881+ix)
+              print('EXTRA',case['name'],json.dumps(row['ratios']['cranelift_O3']['base_cranelift_O3']),flush=True)
+              print('LATENCY',case['name'],json.dumps(row['latency']),flush=True)
+              print('PAIR',case['name'],json.dumps([[x['cranelift_O3'],x['base_cranelift_O3']] for x in row['blocks_ns']]),flush=True)
