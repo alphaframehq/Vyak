@@ -2283,6 +2283,10 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             return 2;
         }
     }
+    if std::alloc::Layout::array::<f64>(iters).is_err() {
+        let _ = writeln!(err, "error: benchmark sample count is too large");
+        return 2;
+    }
     let Some(runs) = warmup.checked_add(iters) else {
         let _ = writeln!(err, "error: combined benchmark count is too large");
         return 2;
@@ -3822,11 +3826,16 @@ mod tests {
 
     #[test]
     fn benchmark_rejects_invalid_iteration_counts_before_loading_input() {
-        for count in ["0".to_string(), usize::MAX.to_string()] {
+        let max = usize::MAX.to_string();
+        for (iters, warmup, message) in [
+            ("0", "2", "positive integer"),
+            (max.as_str(), "0", "sample count is too large"),
+            ("1", max.as_str(), "combined benchmark count is too large"),
+        ] {
             let mut err = Vec::new();
-            let args = ["--iters".to_string(), count];
+            let args = ["missing.vk", "--iters", iters, "--warmup", warmup].map(String::from);
             assert_eq!(cmd_bench(&args, &mut Vec::new(), &mut err), 2);
-            assert!(!err.is_empty());
+            assert!(String::from_utf8(err).unwrap().contains(message));
         }
     }
 
