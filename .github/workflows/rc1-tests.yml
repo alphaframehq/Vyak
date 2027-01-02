@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  TEST_SHA: 514d425a3802cd8478556ce2ffbe7bc03ed3b391
+  TEST_SHA: 2f5f15421b5bc8bf8e3d7f4853eb2a76e4c95f46
   RUST_TEST_THREADS: "1"
   PROPTEST_CASES: "2000"
   CARGO_TERM_COLOR: never
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [windows-latest, macos-latest, ubuntu-24.04]
         suite: [tests, release]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -166,7 +166,7 @@ jobs:
               if result.returncode != code or result.stdout != stdout.encode() or wrong_cause:
                   failed.append(key)
                   print(f"FAIL {key} expected exit={code} cause={cause!r} stdout={stdout!r} "
-                        f"got exit={result.returncode} stdout={result.stdout[:200]!r} first={first[:400]!r}", flush=True)
+                        f"got exit={result.returncode} stdout={result.stdout[:200]!r} error={result.stderr[:750]!r}", flush=True)
               else:
                   passed[engine] += 1
                   print(f"PASS {key}", flush=True)
