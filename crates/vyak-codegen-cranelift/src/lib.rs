@@ -2278,13 +2278,11 @@ pub fn build_native_executable_with_opt(
         .map_err(|e| Diagnostic::error("E_LINKER_IO", e.to_string(), None))?;
 
     let rt_lib = find_runtime_lib()?;
-    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let cc = vyak_span::native::c_driver();
     let output = Command::new(&cc)
         .arg(&obj_path)
         .arg(&rt_lib)
-        .arg("-lpthread")
-        .arg("-ldl")
-        .arg("-lm")
+        .args(vyak_span::native::runtime_link_args())
         .arg("-o")
         .arg(out_bin)
         .output()
@@ -2292,10 +2290,10 @@ pub fn build_native_executable_with_opt(
 
     let _ = std::fs::remove_file(&obj_path);
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = vyak_span::native::link_error(&output);
         return Err(Diagnostic::error(
             "E_LINKER_FAILED",
-            format!("linker failed: {stderr}"),
+            format!("linker failed: {detail}"),
             None,
         ));
     }

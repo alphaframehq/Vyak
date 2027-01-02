@@ -334,7 +334,9 @@ fn conformance_cli_end_to_end_run_check_and_build() {
     assert_eq!(rc_run, 0);
     assert_eq!(String::from_utf8(run_out).unwrap(), "42\n");
 
-    let tmp_bin = std::env::temp_dir().join(format!("vyak_e2e_cli_{}", std::process::id()));
+    let tmp_bin = std::env::temp_dir()
+        .join(format!("vyak_e2e_cli_{}", std::process::id()))
+        .with_extension(std::env::consts::EXE_EXTENSION);
     let mut b_out = Vec::new();
     let mut b_err = Vec::new();
     let rc_build = vyak_cli::run_cli(
