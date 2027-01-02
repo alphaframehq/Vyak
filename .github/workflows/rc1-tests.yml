@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  TEST_SHA: 1d92de66112cc154de1fb982af0fe0be8fe6a854
+  TEST_SHA: d80c0d4f76a055aeb8857931f81de1b189533513
   RUST_TEST_THREADS: "1"
   PROPTEST_CASES: "2000"
   CARGO_TERM_COLOR: never
