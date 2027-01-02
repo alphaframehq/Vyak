@@ -2,6 +2,7 @@
 
 pub mod attest;
 pub mod json;
+pub mod native;
 pub mod net;
 pub mod pqc;
 pub mod primitives;

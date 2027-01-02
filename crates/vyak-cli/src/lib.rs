@@ -13,7 +13,9 @@ static TMP_BIN_SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn next_tmp_bin(prefix: &str) -> PathBuf {
     let seq = TMP_BIN_SEQ.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("{prefix}_{}_{}", std::process::id(), seq))
+    std::env::temp_dir()
+        .join(format!("{prefix}_{}_{}", std::process::id(), seq))
+        .with_extension(std::env::consts::EXE_EXTENSION)
 }
 
 /// Library entrypoint for the `vk` CLI (`run`, `build`, `check`, `repl`, `test`).
@@ -136,11 +138,7 @@ fn opt_level_tag(opt: vyak_mir::OptLevel) -> &'static str {
 }
 
 fn host_llvm_triple() -> &'static str {
-    if cfg!(target_arch = "x86_64") {
-        "x86_64-unknown-linux-gnu"
-    } else {
-        "aarch64-unknown-linux-gnu"
-    }
+    env!("VYAK_TARGET_TRIPLE")
 }
 
 pub(crate) fn load_mir_with_imports(
@@ -1856,7 +1854,8 @@ fn cmd_build(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         return 2;
     }
 
-    let target = out_bin.unwrap_or_else(|| PathBuf::from(stem));
+    let suffix = std::env::consts::EXE_SUFFIX;
+    let target = out_bin.unwrap_or_else(|| PathBuf::from(format!("{stem}{suffix}")));
     if backend.as_deref() == Some("llvm") {
         let ir = vyak_codegen_llvm::emit_llvm_ir_with_opt(&mir, host_llvm_triple(), opt);
         return match vyak_codegen_llvm::compile_llvm_ir_to_executable(&ir, &target, opt) {
@@ -3228,6 +3227,19 @@ fn cmd_repl(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_tools_follow_the_build_target() {
+        let tmp = next_tmp_bin("vk_test");
+        assert!(tmp
+            .to_string_lossy()
+            .ends_with(std::env::consts::EXE_SUFFIX));
+        if cfg!(target_os = "windows") {
+            assert!(host_llvm_triple().contains("-windows-"));
+        } else if cfg!(target_os = "macos") {
+            assert!(host_llvm_triple().ends_with("-apple-darwin"));
+        }
+    }
 
     #[test]
     fn cli_check_dump_mir_and_run_vm() {

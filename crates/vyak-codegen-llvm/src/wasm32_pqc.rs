@@ -3629,7 +3629,11 @@ pub(crate) fn emit_pqc_sign_verify_helper(pub_pfx: u32, root_pfx: u32, msg_pfx: 
 }
 
 /// Checked signed 64-bit arithmetic (`op`: 0=add, 1=sub, 2=mul, 3=div, 4=rem) matching `[RT-03]`.
-pub(crate) fn emit_i64_checked_op_helper(op: u8) -> Vec<u8> {
+pub(crate) fn emit_i64_checked_op_helper(
+    op: u8,
+    overflow: (u32, u32),
+    zero: (u32, u32),
+) -> Vec<u8> {
     // 0:a(i64), 1:b(i64) -> i64; extra i64 local: 2:res
     emit_fn(0, 1, |b| match op {
         0 => {
@@ -3647,8 +3651,7 @@ pub(crate) fn emit_i64_checked_op_helper(op: u8) -> Vec<u8> {
             b.push(0x83);
             c_i64(b, 0);
             b.extend_from_slice(&[0x53, 0x04, 0x40]);
-            c_i32(b, 101);
-            call(b, FN_PROC_EXIT);
+            crate::wasm32::emit_panic(b, overflow);
             b.push(0x0b);
             lget(b, 2);
         }
@@ -3667,8 +3670,7 @@ pub(crate) fn emit_i64_checked_op_helper(op: u8) -> Vec<u8> {
             b.push(0x83);
             c_i64(b, 0);
             b.extend_from_slice(&[0x53, 0x04, 0x40]);
-            c_i32(b, 101);
-            call(b, FN_PROC_EXIT);
+            crate::wasm32::emit_panic(b, overflow);
             b.push(0x0b);
             lget(b, 2);
         }
@@ -3696,8 +3698,7 @@ pub(crate) fn emit_i64_checked_op_helper(op: u8) -> Vec<u8> {
             b.push(0x51);
             b.push(0x71);
             b.extend_from_slice(&[0x72, 0x04, 0x40]);
-            c_i32(b, 101);
-            call(b, FN_PROC_EXIT);
+            crate::wasm32::emit_panic(b, overflow);
             b.push(0x0b);
 
             lget(b, 0);
@@ -3708,24 +3709,23 @@ pub(crate) fn emit_i64_checked_op_helper(op: u8) -> Vec<u8> {
             b.push(0x7f); // res / a
             lget(b, 1);
             b.extend_from_slice(&[0x52, 0x04, 0x40]);
-            c_i32(b, 101);
-            call(b, FN_PROC_EXIT);
+            crate::wasm32::emit_panic(b, overflow);
             b.push(0x0b);
             lget(b, 2);
         }
         _ => {
             lget(b, 1);
-            b.push(0x50); // b == 0
+            b.extend_from_slice(&[0x50, 0x04, 0x40]); // if b == 0
+            crate::wasm32::emit_panic(b, zero);
+            b.push(0x0b);
             lget(b, 0);
             c_i64(b, i64::MIN);
             b.push(0x51);
             lget(b, 1);
             c_i64(b, -1);
             b.push(0x51);
-            b.push(0x71);
-            b.extend_from_slice(&[0x72, 0x04, 0x40]);
-            c_i32(b, 101);
-            call(b, FN_PROC_EXIT);
+            b.extend_from_slice(&[0x71, 0x04, 0x40]); // if a == MIN && b == -1
+            crate::wasm32::emit_panic(b, overflow);
             b.push(0x0b);
             lget(b, 0);
             lget(b, 1);

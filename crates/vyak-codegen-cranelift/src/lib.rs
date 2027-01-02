@@ -40,6 +40,19 @@ fn c_abi_ty(ty: &Ty) -> Option<Type> {
     }
 }
 
+// The C ABI carries booleans and print flags as unsigned bytes. A narrow
+// return can leave high register bits unspecified. At higher optimization
+// levels a widen followed by a truncate can disappear, so require extension
+// at the outgoing call boundary itself.
+fn c_abi_arg(ty: Type) -> AbiParam {
+    let arg = AbiParam::new(ty);
+    if ty == types::I8 {
+        arg.uext()
+    } else {
+        arg
+    }
+}
+
 fn c_call_conv(isa: &dyn cranelift_codegen::isa::TargetIsa) -> cranelift_codegen::isa::CallConv {
     isa.default_call_conv()
 }
@@ -184,7 +197,7 @@ fn declare_rt(
 ) -> Result<FuncId, Diagnostic> {
     let mut sig = module.make_signature();
     for &p in params {
-        sig.params.push(AbiParam::new(p));
+        sig.params.push(c_abi_arg(p));
     }
     if let Some(r) = ret {
         sig.returns.push(AbiParam::new(r));
@@ -407,7 +420,7 @@ pub fn compile_mir_to_object_with_opt(
         let mut ptys = Vec::with_capacity(ex.params.len());
         for p in &ex.params {
             if let Some(ct) = c_abi_ty(&p.ty) {
-                sig.params.push(AbiParam::new(ct));
+                sig.params.push(c_abi_arg(ct));
             }
             ptys.push(p.ty.clone());
         }
@@ -2265,13 +2278,11 @@ pub fn build_native_executable_with_opt(
         .map_err(|e| Diagnostic::error("E_LINKER_IO", e.to_string(), None))?;
 
     let rt_lib = find_runtime_lib()?;
-    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let cc = vyak_span::native::c_driver();
     let output = Command::new(&cc)
         .arg(&obj_path)
         .arg(&rt_lib)
-        .arg("-lpthread")
-        .arg("-ldl")
-        .arg("-lm")
+        .args(vyak_span::native::runtime_link_args())
         .arg("-o")
         .arg(out_bin)
         .output()
@@ -2279,10 +2290,10 @@ pub fn build_native_executable_with_opt(
 
     let _ = std::fs::remove_file(&obj_path);
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = vyak_span::native::link_error(&output);
         return Err(Diagnostic::error(
             "E_LINKER_FAILED",
-            format!("linker failed: {stderr}"),
+            format!("linker failed: {detail}"),
             None,
         ));
     }
@@ -2316,6 +2327,35 @@ pub fn compile_source_to_binary_with_opt(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn byte_arguments_are_zero_extended_at_c_boundaries() {
+        assert_eq!(c_abi_arg(types::I8), AbiParam::new(types::I8).uext());
+        for ty in [types::I32, types::I64, types::F64] {
+            assert_eq!(c_abi_arg(ty), AbiParam::new(ty));
+        }
+
+        let src = r#"
+            sutra main() -> i64 {
+                let text: str = "alpha";
+                let hit: bool = str_contains(text:karana, "ph":karana);
+                let miss: bool = str_contains(text:karana, "zz":karana);
+                println(hit:karana);
+                println(miss:karana);
+                phala 0;
+            }
+        "#;
+        let dir = std::env::temp_dir().join(format!("vyak_cl_bool_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("bool_bin");
+        for opt in [OptLevel::O0, OptLevel::O2, OptLevel::O3] {
+            compile_source_to_binary_with_opt("bool.vk", src, &bin, opt).unwrap();
+            let out = Command::new(&bin).output().unwrap();
+            assert!(out.status.success(), "{opt:?}: {:?}", out.stderr);
+            assert_eq!(out.stdout, b"true\nfalse\n", "{opt:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn cranelift_o3_anti_dse_retains_secret_zeroize_and_contract_traps() {
