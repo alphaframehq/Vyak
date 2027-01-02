@@ -17,7 +17,7 @@
 - `vk build [file.vk|dir] [--emit llvm-ir] [--target native|wasm32-wasip1] [-o <out>]`: Compiles a standalone native binary (Cranelift + `libvyak_rt.a`), emits textual LLVM IR (`.ll`), or emits a WASI Preview 1 `.wasm` module.
 - `vk check [file.vk|dir] [--dump-mir] [--json]`: Runs lexer, parser, HIR typechecker, and MIR Karaka borrow/escape analysis.
 - `vk fmt <path> [--check]`: Formats `.vk` files or checks canonical formatting.
-- `vk bench <file.vk> [--iters N]`: Benchmarks VM vs native Cranelift execution and prints timing statistics.
+- `vk bench <file.vk> [--iters N] [--warmup N] [--json]` times VM, Wasm and native Cranelift. Use positive iterations and nonnegative warmups. Every execution must match the first VM exit and stdout bytes. For a fixed expected answer and LLVM, use the [paired suite](benchmarks/NATIVE_COMPARISON.md).
 - `vk lsp`: Starts the `vyak-lsp` JSON-RPC language server over stdio.
 - `vk mcp`: Starts the Model Context Protocol (`vyak-mcp`) stdio server exposing `vyak_new`, `vyak_fmt`, `vyak_schema`, `vyak_doc`, `vyak_explain`, `vyak_lock`, `vyak_verify`, `vyak_check`, `vyak_run`, `vyak_build`, and `vyak_test` tools to AI coding agents.
 - `vk repl`: Starts interactive library-backed VM REPL.

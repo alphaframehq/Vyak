@@ -220,6 +220,10 @@ def main() -> int:
                     f"Output mismatch for {name}: vk0={out_vk0!r} vk3={out_vk3!r} rs={out_rs!r} c={out_c!r} py={out_py!r}"
                 )
 
+            for level, row in [(0, o0_data[name]), (3, o3_data[name])]:
+                if row["stdout_sha3_256"] != hashlib.sha3_256(out_vk3.encode("utf-8")).hexdigest():
+                    raise AssertionError(f"vk bench O{level} stdout disagrees with process runs on {name}")
+
             results.append(
                 {
                     "name": name,
@@ -250,7 +254,7 @@ def main() -> int:
     if cold is not None:
         for r in results:
             r["net_compute_ms"] = {
-                k: round(max(0.0, r[k]["median_ms"] - cold[k]["median_ms"]), 4)
+                k: round(r[k]["median_ms"] - cold[k]["median_ms"], 4)
                 for k in (
                     "proc_vyak_o0",
                     "proc_vyak_o3",

@@ -72,6 +72,16 @@ class MeasurementTests(unittest.TestCase):
             with self.assertRaises(subprocess.TimeoutExpired):
                 compare.sample(["sample"], case)
 
+    def test_summary_keeps_the_control_and_c_separate_from_cpp(self):
+        names = ["cranelift_O3", "llvm_O3", *compare.REFERENCES, "base_cranelift_O3", "base_llvm_O3"]
+        data = {"compilers": {"": {"sha": "abcdef"}, "base_": {}}, "host": {"arch": "x86_64"},
+                "blocks": 30, "warmup": 5, "seed": 9, "cases": [
+                    {"workload": {"name": "case"}, "latency": {
+                        label: {"median_ms": i} for i, label in enumerate(names)}}]}
+        table = compare.summary(data)
+        self.assertIn(" | cpp20 | c | python | base_cranelift_O3 | base_llvm_O3 |", table)
+        self.assertIn("| case | 0.000 | 1.000 | 2.000 | 3.000 | 4.000 | 5.000 | 6.000 | 7.000 |", table)
+
     def test_invalid_counts_rejected_before_compiling(self):
         for script, flags in [
             ("compare.py", ["--blocks", "0", "--out-json", "out.json"]),

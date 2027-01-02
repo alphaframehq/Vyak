@@ -181,6 +181,28 @@ def benchmark(case, compilers, args, seed):
             "blocks_ns": rows, "latency": stats, "ratios": ratios, "peak_rss_kib": rss}
 
 
+def summary(report):
+    """Compact review table. Full precision, O2 and intervals live in the artifact."""
+    lines = [
+        "### Fresh process latency",
+        "",
+        f"Candidate `{report['compilers']['']['sha'][:12]}` on {report['host']['arch']}. "
+        f"Medians in ms over {report['blocks']} blocks after {report['warmup']} warmups. "
+        f"Seed {report['seed']}. Lower is faster.",
+        "",
+    ]
+    labels = ["cranelift_O3", "llvm_O3", *REFERENCES]
+    if "base_" in report["compilers"]:
+        labels.extend(["base_cranelift_O3", "base_llvm_O3"])
+    lines.extend(["| Workload | " + " | ".join(labels) + " |", "|---|" + "---:|" * len(labels)])
+    for case in report["cases"]:
+        values = [f"{case['latency'][label]['median_ms']:.3f}" for label in labels]
+        lines.append(f"| {case['workload']['name']} | " + " | ".join(values) + " |")
+    lines.extend(["", "Includes startup. Pipeline scheduling and JSON libraries differ. "
+                  "See the artifact for raw times, paired ratios and toolchains.", ""])
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="second checkout with release vk and runtime")
@@ -188,12 +210,15 @@ def main():
     parser.add_argument("--warmup", type=int, default=5)
     parser.add_argument("--seed", type=int, default=20270102)
     parser.add_argument("--out-json", type=Path, required=True)
+    parser.add_argument("--summary", type=Path, help="append a Markdown table to this file")
     args = parser.parse_args()
     if args.blocks < 1 or args.warmup < 0:
         parser.error("blocks must be positive and warmup nonnegative")
     if (sys.platform != "linux" or platform.python_implementation() != "CPython"
             or sys.version_info < (3, 11)):
         parser.error("the paired runner currently requires Linux with CPython 3.11+")
+    if args.summary and args.summary.resolve() == args.out_json.resolve():
+        parser.error("summary and raw samples must use separate files")
     cases = workloads(HERE)
     compilers = {"": compiler(ROOT)}
     if args.baseline:
@@ -214,12 +239,16 @@ def main():
         print("MEDIAN_MS", case["name"], json.dumps(
             {k: round(v["median_ms"], 4) for k, v in record["latency"].items()}), flush=True)
         print("RATIOS", case["name"], json.dumps(record["ratios"]), flush=True)
+        print("PEAK_KIB", case["name"], json.dumps(record["peak_rss_kib"]), flush=True)
     # Never leave a partial JSON file that looks like a completed measurement.
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.out_json.parent,
                                      delete=False) as f:
         json.dump(report, f, indent=2, allow_nan=False)
         f.write("\n")
     os.replace(f.name, args.out_json)
+    if args.summary:
+        with args.summary.open("a", encoding="utf-8") as out:
+            print(summary(report), file=out)
 
 
 if __name__ == "__main__":

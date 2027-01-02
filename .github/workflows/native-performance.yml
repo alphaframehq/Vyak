@@ -59,7 +59,7 @@ jobs:
       - name: Run 30 paired blocks per workload
         working-directory: candidate
         run: |
-          python benchmarks/compare.py --baseline ../control --seed ${{ matrix.seed }} --out-json ../samples.json
+          python benchmarks/compare.py --baseline ../control --seed ${{ matrix.seed }} --out-json ../samples.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Save raw blocks, toolchains and paired intervals
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -67,3 +67,10 @@ jobs:
           path: samples.json
           if-no-files-found: error
           retention-days: 30
+      - name: Cross-check VM, Wasm and native benchmark output
+        if: matrix.seed == 20270102
+        working-directory: candidate
+        run: |
+          export VYAK_RT_LIB="$PWD/target/release/libvyak_rt.a"
+          python benchmarks/run_benchmarks.py --iters 1 --warmup 0 --sustained-iters 1 --sustained-warmup 0 --out-json ../smoke.json > /dev/null
+          python -c 'import json; assert len(json.load(open("../smoke.json"))["benchmarks"]) == 8'

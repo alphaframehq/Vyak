@@ -4,6 +4,7 @@ pub mod mcp;
 pub mod pkg;
 
 use std::io::{BufRead, Write};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -2226,9 +2227,14 @@ fn bench_percentiles(samples: &[f64]) -> (f64, f64, f64) {
     let total: f64 = samples.iter().sum();
     let mut sorted = samples.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let med = sorted[sorted.len() / 2];
-    let p95_idx = ((sorted.len() * 95) / 100).min(sorted.len() - 1);
-    (total, med, sorted[p95_idx])
+    let len = sorted.len();
+    let med = sorted[(len - 1) / 2].midpoint(sorted[len / 2]);
+    // Nearest rank ceil(0.95 * len), expressed without a potentially overflowing product.
+    (total, med, sorted[len - len / 20 - 1])
+}
+
+fn bench_matches(expected: &(i32, String), code: Option<i32>, stdout: &[u8]) -> bool {
+    code == Some(expected.0) && stdout == expected.1.as_bytes()
 }
 
 fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
@@ -2240,11 +2246,11 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--iters" {
-            let Some(n) = args.get(i + 1).and_then(|s| s.parse::<usize>().ok()) else {
+            let Some(n) = args.get(i + 1).and_then(|s| s.parse::<NonZeroUsize>().ok()) else {
                 let _ = writeln!(err, "error: `--iters` requires a positive integer");
                 return 2;
             };
-            iters = n.max(1);
+            iters = n.get();
             i += 2;
         } else if args[i] == "--warmup" {
             let Some(n) = args.get(i + 1).and_then(|s| s.parse::<usize>().ok()) else {
@@ -2277,6 +2283,10 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             return 2;
         }
     }
+    let Some(runs) = warmup.checked_add(iters) else {
+        let _ = writeln!(err, "error: combined benchmark count is too large");
+        return 2;
+    };
     let mut files = Vec::new();
     if let Some(arg) = target_arg {
         let p = Path::new(arg);
@@ -2335,12 +2345,15 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
 
         let mut vm_samples = Vec::with_capacity(iters);
         let mut vm_res = (0, String::new());
-        for run_idx in 0..(warmup + iters) {
+        for run_idx in 0..runs {
             let s0 = std::time::Instant::now();
             let o = vyak_vm::execute_module(&module);
             let elapsed = s0.elapsed().as_secs_f64() * 1000.0;
             if run_idx == 0 {
                 vm_res = (o.exit_code, o.stdout);
+            } else if !bench_matches(&vm_res, Some(o.exit_code), o.stdout.as_bytes()) {
+                let _ = writeln!(err, "error: {name} vm run {run_idx} mismatch");
+                return 1;
             }
             if run_idx >= warmup {
                 vm_samples.push(elapsed);
@@ -2361,8 +2374,7 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             .map(|b| b.len())
             .unwrap_or(0);
         let mut wasm_samples = Vec::with_capacity(iters);
-        let mut wasm_res = (0, String::new());
-        for run_idx in 0..(warmup + iters) {
+        for run_idx in 0..runs {
             let s0 = std::time::Instant::now();
             let o = match vyak_codegen_llvm::execute_wasm32_with_policy(&wasm, &policy, &[]) {
                 Ok(v) => v,
@@ -2372,8 +2384,9 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
                 }
             };
             let elapsed = s0.elapsed().as_secs_f64() * 1000.0;
-            if run_idx == 0 {
-                wasm_res = (o.exit_code, o.stdout);
+            if !bench_matches(&vm_res, Some(o.exit_code), o.stdout.as_bytes()) {
+                let _ = writeln!(err, "error: {name} wasm run {run_idx} mismatch");
+                return 1;
             }
             if run_idx >= warmup {
                 wasm_samples.push(elapsed);
@@ -2394,8 +2407,7 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         let native_bytes = std::fs::metadata(&tmp_bin).map(|m| m.len()).unwrap_or(0);
 
         let mut nat_samples = Vec::with_capacity(iters);
-        let mut nat_res = (0, String::new());
-        for run_idx in 0..(warmup + iters) {
+        for run_idx in 0..runs {
             let s0 = std::time::Instant::now();
             let out_cmd = match Command::new(&tmp_bin).output() {
                 Ok(v) => v,
@@ -2406,11 +2418,10 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
                 }
             };
             let elapsed = s0.elapsed().as_secs_f64() * 1000.0;
-            if run_idx == 0 {
-                nat_res = (
-                    out_cmd.status.code().unwrap_or(1),
-                    String::from_utf8_lossy(&out_cmd.stdout).into_owned(),
-                );
+            if !bench_matches(&vm_res, out_cmd.status.code(), &out_cmd.stdout) {
+                let _ = std::fs::remove_file(&tmp_bin);
+                let _ = writeln!(err, "error: {name} native run {run_idx} mismatch");
+                return 1;
             }
             if run_idx >= warmup {
                 nat_samples.push(elapsed);
@@ -2419,24 +2430,15 @@ fn cmd_bench(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         let _ = std::fs::remove_file(&tmp_bin);
         let (native_run_ms, native_med, native_p95) = bench_percentiles(&nat_samples);
 
-        let parity_ok = vm_res == wasm_res && vm_res == nat_res;
-        if !parity_ok {
-            let _ = writeln!(
-                err,
-                "error: parity mismatch in `{name}` (vm={vm_res:?}, wasm={wasm_res:?}, native={nat_res:?})"
-            );
-            return 1;
-        }
         let stdout_sha3 = vyak_span::pqc::sha3_256_hex(&vm_res.1);
 
         if json_out {
             json_entries.push(format!(
-                "{{\"file\":{},\"opt_level\":{},\"exit_code\":{},\"stdout_sha3_256\":{},\"parity_ok\":{},\"frontend_ms\":{frontend_ms:.3},\"vm_ms\":{vm_ms:.3},\"vm_median_ms\":{vm_med:.3},\"vm_p95_ms\":{vm_p95:.3},\"wasm_compile_ms\":{wasm_compile_ms:.3},\"wasm_ms\":{wasm_ms:.3},\"wasm_median_ms\":{wasm_med:.3},\"wasm_p95_ms\":{wasm_p95:.3},\"wasm_bytes\":{},\"vkb_bytes\":{vkb_bytes},\"native_compile_ms\":{native_compile_ms:.3},\"native_run_ms\":{native_run_ms:.3},\"native_median_ms\":{native_med:.3},\"native_p95_ms\":{native_p95:.3},\"native_bytes\":{native_bytes}}}",
+                "{{\"file\":{},\"opt_level\":{},\"exit_code\":{},\"stdout_sha3_256\":{},\"parity_ok\":true,\"frontend_ms\":{frontend_ms:.3},\"vm_ms\":{vm_ms:.3},\"vm_median_ms\":{vm_med:.3},\"vm_p95_ms\":{vm_p95:.3},\"wasm_compile_ms\":{wasm_compile_ms:.3},\"wasm_ms\":{wasm_ms:.3},\"wasm_median_ms\":{wasm_med:.3},\"wasm_p95_ms\":{wasm_p95:.3},\"wasm_bytes\":{},\"vkb_bytes\":{vkb_bytes},\"native_compile_ms\":{native_compile_ms:.3},\"native_run_ms\":{native_run_ms:.3},\"native_median_ms\":{native_med:.3},\"native_p95_ms\":{native_p95:.3},\"native_bytes\":{native_bytes}}}",
                 q(&name),
                 q(opt_tag),
                 vm_res.0,
                 q(&stdout_sha3),
-                parity_ok,
                 wasm.len()
             ));
         } else {
@@ -3799,6 +3801,33 @@ mod tests {
         assert!(exp_str.contains("good_example"), "{exp_str}");
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn benchmark_statistics_use_midpoint_and_nearest_rank() {
+        assert_eq!(bench_percentiles(&[4., 2., 3., 1.]), (10., 2.5, 4.));
+        let samples: Vec<_> = (1..=20).map(f64::from).collect();
+        assert_eq!(bench_percentiles(&samples), (210., 10.5, 19.));
+        assert_eq!(bench_percentiles(&[2., 9., 4.]), (15., 4., 9.));
+    }
+
+    #[test]
+    fn benchmark_checks_raw_bytes_and_abnormal_exits() {
+        let expected = (1, "\u{fffd}".to_string());
+        assert!(bench_matches(&expected, Some(1), "\u{fffd}".as_bytes()));
+        assert!(!bench_matches(&expected, Some(1), &[0xff]));
+        assert!(!bench_matches(&expected, Some(0), "\u{fffd}".as_bytes()));
+        assert!(!bench_matches(&expected, None, "\u{fffd}".as_bytes()));
+    }
+
+    #[test]
+    fn benchmark_rejects_invalid_iteration_counts_before_loading_input() {
+        for count in ["0".to_string(), usize::MAX.to_string()] {
+            let mut err = Vec::new();
+            let args = ["--iters".to_string(), count];
+            assert_eq!(cmd_bench(&args, &mut Vec::new(), &mut err), 2);
+            assert!(!err.is_empty());
+        }
     }
 
     #[test]
