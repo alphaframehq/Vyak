@@ -12,6 +12,12 @@ sutra main() -> i64 {
         let role: str = result_unwrap_or(r_res:karana, "":karma);
         let z_res: Result<str, str> = json_lookup(canon:karana, "zeta":karana);
         let z: str = result_unwrap_or(z_res:karana, "0":karma);
+        yadi i == 0 {
+            let expected: str = "{\"alpha\":1,\"meta\":{\"id\":\"vk-01\",\"k\":7},\"nested\":{\"a\":\"alpha\",\"b\":2},\"role\":\"karana\",\"zeta\":99}";
+            yadi canon != expected || role != "karana" || z != "99" {
+                phala 2;
+            }
+        }
         total_len = total_len + str_len(canon:karana);
         acc = (acc * 131 + str_len(role:karana) + str_len(z:karana) + i) % 1000000007;
         i = i + 1;
