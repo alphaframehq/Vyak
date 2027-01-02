@@ -1,5 +1,7 @@
 //! Shared pure-Rust RFC 8259 JSON validator, lookup, and string serializer (`std::json`).
 
+use std::borrow::Cow;
+
 /// Validates whether `input` is well-formed JSON.
 pub fn validate_json(input: &str) -> bool {
     let mut p = JsonParser::new(input);
@@ -72,7 +74,7 @@ pub fn json_set(input: &str, key: &str, raw_val: &str) -> Result<String, &'stati
     if let Some((_, slot)) = entries.iter_mut().find(|(k, _)| k == key) {
         *slot = new_val;
     } else {
-        entries.push((key.to_string(), new_val));
+        entries.push((Cow::Borrowed(key), new_val));
     }
     Ok(JsonVal::Object(entries).into_vyak_str())
 }
@@ -96,63 +98,75 @@ pub fn json_array_first(input: &str) -> Result<String, &'static str> {
 /// Serializes a string as a JSON string literal (`"..."`) with proper escaping.
 pub fn json_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", c as u32));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
+    append_quoted(&mut out, s);
     out
+}
+
+fn append_quoted(out: &mut String, s: &str) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    out.push('"');
+    let mut start = 0;
+    for (i, b) in s.bytes().enumerate() {
+        // ASCII escape points always fall on UTF-8 boundaries.
+        if b >= 0x20 && b != b'"' && b != b'\\' {
+            continue;
+        }
+        out.push_str(&s[start..i]);
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            _ => {
+                out.push_str("\\u00");
+                out.push(HEX[(b >> 4) as usize] as char);
+                out.push(HEX[(b & 15) as usize] as char);
+            }
+        }
+        start = i + 1;
+    }
+    out.push_str(&s[start..]);
+    out.push('"');
 }
 
 enum CanonVal<'a> {
     Null,
     Bool(bool),
     Raw(&'a str),
-    Str(String),
+    Str(Cow<'a, str>),
     Array(Vec<CanonVal<'a>>),
-    Object(std::collections::BTreeMap<String, CanonVal<'a>>),
+    Object(std::collections::BTreeMap<Cow<'a, str>, CanonVal<'a>>),
 }
 
 impl<'a> CanonVal<'a> {
-    fn to_canonical_json(&self) -> String {
+    fn write_canonical_json(&self, out: &mut String) {
         match self {
-            CanonVal::Null => "null".to_string(),
-            CanonVal::Bool(b) => b.to_string(),
-            CanonVal::Raw(r) => (*r).to_string(),
-            CanonVal::Str(s) => json_quote(s),
+            CanonVal::Null => out.push_str("null"),
+            CanonVal::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            CanonVal::Raw(r) => out.push_str(r),
+            CanonVal::Str(s) => append_quoted(out, s),
             CanonVal::Array(items) => {
-                let mut out = String::from("[");
+                out.push('[');
                 for (i, item) in items.iter().enumerate() {
                     if i > 0 {
                         out.push(',');
                     }
-                    out.push_str(&item.to_canonical_json());
+                    item.write_canonical_json(out);
                 }
                 out.push(']');
-                out
             }
             CanonVal::Object(entries) => {
-                let mut out = String::from("{");
+                out.push('{');
                 for (i, (k, v)) in entries.iter().enumerate() {
                     if i > 0 {
                         out.push(',');
                     }
-                    out.push_str(&json_quote(k));
+                    append_quoted(out, k);
                     out.push(':');
-                    out.push_str(&v.to_canonical_json());
+                    v.write_canonical_json(out);
                 }
                 out.push('}');
-                out
             }
         }
     }
@@ -160,6 +174,10 @@ impl<'a> CanonVal<'a> {
 
 /// Parses RFC 8259 JSON and re-serializes it deterministically with recursively sorted keys.
 pub fn json_canonical(input: &str) -> Result<String, &'static str> {
+    canonical_with_prefix(input, "")
+}
+
+fn canonical_with_prefix(input: &str, prefix: &str) -> Result<String, &'static str> {
     let mut p = JsonParser::new(input);
     p.skip_ws();
     let v = p.parse_canon_value()?;
@@ -167,15 +185,16 @@ pub fn json_canonical(input: &str) -> Result<String, &'static str> {
     if p.pos != p.bytes.len() {
         return Err("trailing characters in JSON");
     }
-    Ok(v.to_canonical_json())
+    // Bound the initial reservation for whitespace-heavy inputs and repeated keys.
+    let mut out = String::with_capacity(prefix.len() + input.len().min(4096));
+    out.push_str(prefix);
+    v.write_canonical_json(&mut out);
+    Ok(out)
 }
 
 /// Parses RFC 8259 JSON and returns `"1:<canonical_json>"` or `"0:<error>"` without panicking.
 pub fn json_parse_result(input: &str) -> String {
-    match json_canonical(input) {
-        Ok(c) => format!("1:{c}"),
-        Err(e) => format!("0:{e}"),
-    }
+    canonical_with_prefix(input, "1:").unwrap_or_else(|e| format!("0:{e}"))
 }
 
 /// Extracts `key` from a JSON object cleanly returning `"1:<value>"` or `"0:<error>"`.
@@ -193,7 +212,10 @@ pub fn json_field_result(input: &str, key: &str) -> String {
     match val {
         JsonVal::Object(entries) => {
             if let Some((_, found)) = entries.into_iter().find(|(k, _)| k == key) {
-                format!("1:{}", found.into_vyak_str())
+                let mut out = String::new();
+                out.push_str("1:");
+                found.write_vyak_str(&mut out);
+                out
             } else {
                 format!("0:missing JSON key `{key}`")
             }
@@ -217,7 +239,7 @@ pub fn json_object_string_entries(
         JsonVal::Object(entries) => {
             let mut out = std::collections::BTreeMap::new();
             for (k, v) in entries {
-                out.insert(k, v.into_vyak_str());
+                out.insert(k.into_owned(), v.into_vyak_str());
             }
             Ok(out)
         }
@@ -232,9 +254,9 @@ pub fn json_serialize_str_map(entries: &std::collections::BTreeMap<String, Strin
         if i > 0 {
             out.push(',');
         }
-        out.push_str(&json_quote(k));
+        append_quoted(&mut out, k);
         out.push(':');
-        out.push_str(&json_quote(v));
+        append_quoted(&mut out, v);
     }
     out.push('}');
     out
@@ -244,33 +266,41 @@ enum JsonVal<'a> {
     Null,
     Bool(bool),
     Raw(&'a str),
-    Str(String),
+    Str(Cow<'a, str>),
     Array(&'a str),
-    Object(Vec<(String, JsonVal<'a>)>),
+    Object(Vec<(Cow<'a, str>, JsonVal<'a>)>),
 }
 
 impl<'a> JsonVal<'a> {
     fn into_vyak_str(self) -> String {
+        if let JsonVal::Str(s) = self {
+            return s.into_owned();
+        }
+        let mut out = String::new();
+        self.write_vyak_str(&mut out);
+        out
+    }
+
+    fn write_vyak_str(&self, out: &mut String) {
         match self {
-            JsonVal::Null => "null".to_string(),
-            JsonVal::Bool(b) => b.to_string(),
-            JsonVal::Raw(r) | JsonVal::Array(r) => r.to_string(),
-            JsonVal::Str(s) => s,
+            JsonVal::Null => out.push_str("null"),
+            JsonVal::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            JsonVal::Raw(r) | JsonVal::Array(r) => out.push_str(r),
+            JsonVal::Str(s) => out.push_str(s),
             JsonVal::Object(entries) => {
-                let mut out = String::from("{");
-                for (i, (k, v)) in entries.into_iter().enumerate() {
+                out.push('{');
+                for (i, (k, v)) in entries.iter().enumerate() {
                     if i > 0 {
                         out.push(',');
                     }
-                    out.push_str(&json_quote(&k));
+                    append_quoted(out, k);
                     out.push(':');
                     match v {
-                        JsonVal::Str(s) => out.push_str(&json_quote(&s)),
-                        other => out.push_str(&other.into_vyak_str()),
+                        JsonVal::Str(s) => append_quoted(out, s),
+                        other => other.write_vyak_str(out),
                     }
                 }
                 out.push('}');
-                out
             }
         }
     }
@@ -352,19 +382,27 @@ impl<'a> JsonParser<'a> {
         }
     }
 
-    fn parse_string(&mut self) -> Result<String, &'static str> {
+    fn parse_string(&mut self) -> Result<Cow<'a, str>, &'static str> {
         if self.peek() != Some(b'"') {
             return Err("expected '\"'");
         }
         self.pos += 1;
+        let start = self.pos;
+        let mut segment = start;
         let mut out = String::new();
         while self.pos < self.bytes.len() {
             let b = self.bytes[self.pos];
             if b == b'"' {
+                let tail = &self.src[segment..self.pos];
                 self.pos += 1;
-                return Ok(out);
+                if segment == start {
+                    return Ok(Cow::Borrowed(tail));
+                }
+                out.push_str(tail);
+                return Ok(Cow::Owned(out));
             }
             if b == b'\\' {
+                out.push_str(&self.src[segment..self.pos]);
                 self.pos += 1;
                 let esc = *self.bytes.get(self.pos).ok_or("unterminated escape")?;
                 self.pos += 1;
@@ -390,12 +428,12 @@ impl<'a> JsonParser<'a> {
                     }
                     _ => return Err("unknown JSON escape"),
                 }
+                segment = self.pos;
             } else if b < 0x20 {
                 return Err("unescaped control char in JSON string");
             } else {
-                let ch = self.src[self.pos..].chars().next().ok_or("invalid UTF-8")?;
-                out.push(ch);
-                self.pos += ch.len_utf8();
+                // Slice only at an ASCII quote or backslash, never within a code point.
+                self.pos += 1;
             }
         }
         Err("unterminated JSON string")
@@ -600,6 +638,49 @@ mod tests {
         assert!(json_parse_result("{broken").starts_with("0:"));
         assert_eq!(json_field_result(messy, "a"), "1:1");
         assert!(json_field_result(messy, "missing").starts_with("0:"));
+    }
+
+    #[test]
+    fn plain_strings_borrow_and_escaped_strings_keep_utf8_boundaries() {
+        let plain = JsonParser::new(r#""नमस्ते 🚀""#).parse_string().unwrap();
+        assert!(matches!(plain, Cow::Borrowed("नमस्ते 🚀")));
+        let doc = r#"{"a\"b":"न\n\u03b1🚀\\末","c":"\b\f\t\r\/\u001f"}"#;
+        assert_eq!(json_field_result(doc, "a\"b"), "1:न\nα🚀\\末");
+        assert_eq!(
+            json_parse_result(doc),
+            r#"1:{"a\"b":"न\nα🚀\\末","c":"\u0008\u000c\t\r/\u001f"}"#
+        );
+        assert_eq!(json_quote("\0\u{b}\u{10}"), r#""\u0000\u000b\u0010""#);
+    }
+
+    #[test]
+    fn canonical_and_lookup_preserve_distinct_duplicate_and_order_rules() {
+        let doc = r#"{"k":{"z":[ 2, 1 ],"a":"\n"},"\u006b":-1.25E+03,"a":[null,false,true]}"#;
+        assert_eq!(
+            json_canonical(doc).unwrap(),
+            r#"{"a":[null,false,true],"k":-1.25E+03}"#
+        );
+        assert_eq!(json_field_result(doc, "k"), r#"1:{"z":[ 2, 1 ],"a":"\n"}"#);
+        let entries = json_object_string_entries(doc).unwrap();
+        assert_eq!(entries["k"], "-1.25E+03");
+        assert_eq!(
+            json_set(doc, "k", r#""\u0061""#).unwrap(),
+            r#"{"k":"a","k":-1.25E+03,"a":[null,false,true]}"#
+        );
+    }
+
+    #[test]
+    fn lookup_validates_the_entire_document_after_matching_a_key() {
+        let raw_control = "{\"a\":\"ok\",\"b\":\"\n\"}";
+        for (doc, error) in [
+            (r#"{"a":"ok","b":"\q"}"#, "unknown JSON escape"),
+            (r#"{"a":"ok","b":"\ud800"}"#, "invalid unicode scalar"),
+            (r#"{"a":"ok"}!"#, "trailing characters in JSON"),
+            (raw_control, "unescaped control char in JSON string"),
+        ] {
+            assert_eq!(json_field_result(doc, "a"), format!("0:{error}"));
+            assert_eq!(json_parse_result(doc), format!("0:{error}"));
+        }
     }
 
     #[test]
