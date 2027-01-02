@@ -45,7 +45,9 @@ fn differential_vm_vs_cranelift_native_zero_mismatches() {
         let vm_out = vyak_vm::run_source(name, &src)
             .unwrap_or_else(|e| panic!("VM compile failed for {name}: {e}"));
 
-        let bin_path = out_dir.join(name.trim_end_matches(".vk"));
+        let bin_path = out_dir
+            .join(name)
+            .with_extension(std::env::consts::EXE_EXTENSION);
         vyak_codegen_cranelift::compile_source_to_binary(name, &src, &bin_path)
             .unwrap_or_else(|e| panic!("Cranelift compile failed for {name}: {e}"));
 

@@ -12,6 +12,7 @@ pub mod wit;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use vyak_mir::{MirProgram, OptLevel};
+use vyak_span::native::{c_driver, link_error, runtime_link_args};
 use vyak_span::Diagnostic;
 
 pub use llvm_ir::{emit_llvm_ir, emit_llvm_ir_with_opt};
@@ -184,9 +185,7 @@ pub fn compile_llvm_ir_to_executable(
             .arg(opt_flag)
             .arg(&ll_path)
             .arg(&rt_lib)
-            .arg("-lpthread")
-            .arg("-ldl")
-            .arg("-lm")
+            .args(runtime_link_args())
             .arg("-o")
             .arg(out_bin)
             .output()
@@ -197,10 +196,7 @@ pub fn compile_llvm_ir_to_executable(
         if !out.status.success() {
             return Err(Diagnostic::error(
                 "E_LLVM_COMPILE_FAILED",
-                format!(
-                    "{clang_cmd} failed: {}",
-                    String::from_utf8_lossy(&out.stderr)
-                ),
+                format!("{clang_cmd} failed: {}", link_error(&out)),
                 None,
             ));
         }
@@ -228,13 +224,11 @@ pub fn compile_llvm_ir_to_executable(
             None,
         ));
     }
-    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let cc = c_driver();
     let link_out = Command::new(&cc)
         .arg(&obj_path)
         .arg(&rt_lib)
-        .arg("-lpthread")
-        .arg("-ldl")
-        .arg("-lm")
+        .args(runtime_link_args())
         .arg("-o")
         .arg(out_bin)
         .output()
@@ -243,10 +237,7 @@ pub fn compile_llvm_ir_to_executable(
     if !link_out.status.success() {
         return Err(Diagnostic::error(
             "E_LINKER_FAILED",
-            format!(
-                "linker failed: {}",
-                String::from_utf8_lossy(&link_out.stderr)
-            ),
+            format!("linker failed: {}", link_error(&link_out)),
             None,
         ));
     }
@@ -593,7 +584,9 @@ mod tests {
             "constant in-bounds [i64; 3] indexing must elide runtime bounds check:\n{ir}"
         );
 
-        let tmp_bin = std::env::temp_dir().join(format!("vyak_llvm_bin_{}", std::process::id()));
+        let tmp_bin = std::env::temp_dir()
+            .join(format!("vyak_llvm_bin_{}", std::process::id()))
+            .with_extension(std::env::consts::EXE_EXTENSION);
         let res = compile_llvm_ir_to_executable(&ir, &tmp_bin, OptLevel::O3);
         let clang_cmd = std::env::var("LLVM_CLANG").unwrap_or_else(|_| "clang".to_string());
         let llc_cmd = std::env::var("LLVM_LLC").unwrap_or_else(|_| "llc".to_string());
