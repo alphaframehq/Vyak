@@ -3231,7 +3231,9 @@ mod tests {
     #[test]
     fn native_tools_follow_the_build_target() {
         let tmp = next_tmp_bin("vk_test");
-        assert!(tmp.to_string_lossy().ends_with(std::env::consts::EXE_SUFFIX));
+        assert!(tmp
+            .to_string_lossy()
+            .ends_with(std::env::consts::EXE_SUFFIX));
         if cfg!(target_os = "windows") {
             assert!(host_llvm_triple().contains("-windows-"));
         } else if cfg!(target_os = "macos") {
